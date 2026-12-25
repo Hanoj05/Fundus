@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="front" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4fb3a5"/><stop offset="1" stop-color="#2f8f86"/></linearGradient>
+    <linearGradient id="edge" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#20675f"/><stop offset=".08" stop-color="#3b9b90"/><stop offset=".92" stop-color="#3b9b90"/><stop offset="1" stop-color="#20675f"/></linearGradient>
+  </defs>
+  <path d="M20 34a8 8 0 0 1 8-8h26a8 8 0 0 1 6.400 3.200L65 35h35a8 8 0 0 1 8 8v60H20z" fill="#1f5f59"/>
+  <rect x="28" y="40" width="72" height="50" rx="5" fill="#deddda"/>
+  <rect x="24" y="48" width="80" height="50" rx="5" fill="#f6f5f4"/>
+  <rect x="33" y="55" width="38" height="4" rx="2" fill="#c0bfbc"/>
+  <rect x="12" y="66" width="104" height="50" rx="9" fill="url(#edge)"/>
+  <rect x="12" y="66" width="104" height="46" rx="9" fill="url(#front)"/>
+  <path d="M46 82h36a0 0 0 0 1 0 0v3a9 9 0 0 1-9 9H55a9 9 0 0 1-9-9v-3a0 0 0 0 1 0 0z" fill="#1f5f59"/>
+  <path d="M46 82h36v3H46z" fill="#184c47"/>
+</svg>

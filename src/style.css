@@ -1,0 +1,185 @@
+/* Dunkler Schrank in beiden Modi, der Inhalt liegt als Blatt darin. Farbe tragen nur Dateien, Ordner und Auswahl. */
+/* auch für Fenster, die GTK selbst öffnet, etwa die Anmeldung an Servern */
+:root {
+  --accent-bg-color: #1f8577;
+  --accent-fg-color: #ffffff;
+}
+window.fundus {
+  --accent-color: #12695d;
+  --window-bg-color: #e8eaeb;
+  --view-bg-color: #ffffff;
+  --sheet-edge: rgb(0 0 0 / 7%);
+  --bar-bg: #2a2f33;
+  --frame-bg: #2b3135;
+}
+window.fundus.dark {
+  --accent-color: #62c9ba;
+  --window-bg-color: #16181a;
+  --view-bg-color: #212426;
+  --sheet-edge: rgb(255 255 255 / 6%);
+  --bar-bg: #3a4146;
+  --frame-bg: #131516;
+}
+window.fundus {
+  --dialog-bg-color: color-mix(in srgb, var(--window-bg-color) 88%, currentColor 12%);
+  --sidebar-bg-color: var(--frame-bg);
+  --sidebar-backdrop-color: var(--frame-bg);
+  --sidebar-fg-color: #f2f3f3;
+  --secondary-sidebar-bg-color: var(--frame-bg);
+  --secondary-sidebar-backdrop-color: var(--frame-bg);
+  --secondary-sidebar-fg-color: #f2f3f3;
+  --headerbar-bg-color: var(--window-bg-color);
+  --headerbar-backdrop-color: var(--window-bg-color);
+  --sidebar-border-color: transparent;
+  --secondary-sidebar-border-color: transparent;
+  --sidebar-shade-color: transparent;
+  --secondary-sidebar-shade-color: transparent;
+  --headerbar-shade-color: transparent;
+}
+.frame-dark {
+  background: var(--frame-bg);
+  color: #f2f3f3;
+  --card-bg-color: rgb(255 255 255 / 9%);
+  --card-fg-color: #f2f3f3;
+}
+.sheet {
+  color: var(--view-fg-color);
+  margin: 0 8px 8px 0;
+  border-radius: 0 14px 14px 14px;
+  background: var(--view-bg-color);
+  box-shadow: 0 0 0 1px var(--sheet-edge), 0 2px 10px rgb(0 0 0 / 12%);
+}
+.sheet .view { background: none; }
+.sheet > .top-bar .collapse-spacing { padding: 0; }
+
+/* Reiter: jeder offene Tab ist ein Ordner */
+.strip { padding: 7px 8px 0 0; min-height: 38px; }
+.folder-tab { margin: 4px 0 0 -9px; color: #ffffff; }
+.folder-tab:first-child { margin-left: 0; }
+.folder-tab.current { margin-top: 0; }
+.folder-tab.dark-ink { color: #33240d; }
+.folder-tab > button {
+  padding: 0;
+  min-height: 30px;
+  border: none; background: none; box-shadow: none; color: inherit;
+  font-weight: 600;
+}
+.folder-tab.current > button { min-height: 34px; font-weight: 800; }
+.folder-tab > button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+/* Abstand innen, damit die gezeichnete Form den ganzen Knopf füllt */
+.folder-tab > button label { padding: 0 30px 0 18px; }
+.folder-tab.closable > button label { padding-right: 52px; }
+.folder-tab > .tab-close { min-width: 20px; min-height: 20px; padding: 0; margin-right: 25px; color: inherit; opacity: 0.7; }
+.folder-tab > .tab-close:hover { opacity: 1; }
+
+/* Pfad */
+.pathbar entry { min-height: 30px; border-radius: 9px; }
+.tools .crumb { padding: 0 7px; background: none; font-weight: 600; opacity: 0.75; }
+.tools .crumb:hover { background: alpha(currentColor, 0.1); opacity: 1; }
+.tools .crumb.current { font-weight: 800; opacity: 1; }
+.crumb-line { -gtk-icon-size: 10px; opacity: 0.45; }
+
+/* Schiene */
+.rail { padding: 2px 6px 6px; }
+.place { padding: 6px 2px 5px; border-radius: 12px; font-weight: 500; }
+.place label { font-size: 0.85em; }
+.place.here { background: alpha(currentColor, 0.13); }
+.place.here label { font-weight: 800; }
+.place:drop(active) { box-shadow: inset 0 0 0 2px var(--accent-bg-color); background: alpha(var(--accent-bg-color), 0.3); }
+.place .due-count { margin-right: -3px; margin-top: -3px; }
+.rail-line { margin: 7px 18px; opacity: 0.6; }
+
+/* Werkzeuge */
+.tools { padding: 9px 14px 7px; }
+.tool, .tool > button { font-weight: 600; min-height: 30px; }
+.tools button { min-height: 30px; padding: 0 11px; border-radius: 9px; background: alpha(currentColor, 0.07); }
+.tools button:hover { background: alpha(currentColor, 0.13); }
+.tools button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.tools button:disabled { background: none; }
+.tools button.image-button { padding: 0 8px; }
+.views > button:first-child { border-radius: 9px 0 0 9px; }
+.views > button:last-child { border-radius: 0 9px 9px 0; }
+.summary { margin: 0 8px; opacity: 0.7; }
+
+/* Startseite */
+.overview { padding: 24px 18px 6px; }
+.card-button { padding: 9px; border-radius: 14px; font-weight: normal; }
+.card-title { font-weight: 600; }
+.drive { padding: 14px 16px; border-radius: 14px; background: alpha(currentColor, 0.05); font-weight: normal; margin: 3px 9px; }
+.drive:hover { background: alpha(currentColor, 0.09); }
+
+/* Raster; unten Platz, damit die Aktionsleiste nichts verdeckt */
+gridview.files { padding: 15px 15px 84px; background: none; }
+gridview.files > child { padding: 3px; border-radius: 16px; }
+gridview.files > child:hover, gridview.files > child:selected { background: none; }
+gridview.files .icon-cell { padding: 9px; border-radius: 14px; transition: background 120ms ease-out; }
+gridview.files .icon-cell label { font-weight: 600; }
+gridview.files .icon-cell label.caption { font-weight: normal; }
+gridview.files > child:hover .icon-cell { background: alpha(currentColor, 0.06); }
+gridview.files > child:selected .icon-cell {
+  background: alpha(var(--accent-bg-color), 0.22);
+  box-shadow: inset 0 0 0 2px var(--accent-bg-color);
+}
+
+/* Liste */
+columnview.files { background: none; }
+columnview.files > listview { padding: 0 12px 84px; background: none; }
+columnview.files > header { padding: 3px 12px 0; }
+columnview.files > listview > row { border-radius: 10px; }
+columnview.files > listview > row:selected { background: alpha(var(--accent-bg-color), 0.25); }
+columnview.files > listview > row > cell { padding: 5px 9px; }
+columnview.files .name-cell label { font-weight: 600; }
+
+.drop-here, gridview.files > child .icon-cell.drop-here, .card-button:drop(active) {
+  background: alpha(var(--accent-bg-color), 0.35);
+  box-shadow: inset 0 0 0 2px var(--accent-bg-color);
+  border-radius: 14px;
+}
+rubberband { border-radius: 6px; }
+
+/* Aktionsleiste */
+.action-bar {
+  margin: 4px 14px 16px;
+  padding: 6px;
+  border-radius: 99px;
+  background: var(--bar-bg);
+  color: #ffffff;
+  box-shadow: 0 3px 14px rgb(0 0 0 / 30%);
+}
+.action-bar > label { font-weight: 600; }
+.action-bar button { color: inherit; }
+
+/* Ziehen */
+.drag-icon { padding: 6px; }
+.drag-count {
+  min-width: 14px;
+  padding: 3px 5px;
+  border-radius: 99px;
+  font-weight: bold;
+  background: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+
+/* Laufende Vorgänge */
+.jobs { padding: 14px; }
+.job-card { min-width: 270px; padding: 9px 14px 13px; border-radius: 14px; background: var(--bar-bg); color: #ffffff; box-shadow: 0 3px 14px rgb(0 0 0 / 30%); }
+.job-card button { min-width: 24px; min-height: 24px; padding: 0; }
+.eject { min-width: 20px; min-height: 20px; padding: 0; margin: 0 -4px -4px 0; background: var(--bar-bg); color: #ffffff; -gtk-icon-size: 11px; }
+
+.rounded-scroll { border-radius: 12px; }
+levelbar.space block { min-height: 6px; border-radius: 99px; }
+levelbar.space block.filled { background: var(--accent-bg-color); }
+@media (prefers-reduced-motion: reduce) { gridview.files .icon-cell { transition: none; } }
+
+toastoverlay > toast { margin-bottom: 76px; }
+
+/* Merkzettel */
+.due-count { min-width: 12px; padding: 1px 6px; border-radius: 99px; font-size: 0.85em; font-weight: bold; background: #c2412d; color: #ffffff; }
+.note-paper { background: #ffd84d; box-shadow: 0 2px 8px rgb(0 0 0 / 25%); }
+.note, .note text { background: none; color: #3b2f00; caret-color: #3b2f00; font-size: 1.1em; }
+.done { min-width: 28px; min-height: 28px; padding: 0; background: var(--bar-bg); color: #ffffff; }
+
+/* Zeitstrahl */
+.timeline-bar { padding: 10px 24px 8px; border-bottom: 1px solid var(--sheet-edge); }
+.timeline-bar button { min-height: 20px; padding: 0 8px; }
+.timeline { margin-top: 4px; }
