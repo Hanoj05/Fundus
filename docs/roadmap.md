@@ -19,7 +19,7 @@ Nichts.
 - [x] README für andere, mit neuem Bild (25.12.2026)
 - [x] Läuft unter KDE Plasma und ersetzt dort Dolphin (25.12.2026)
 - [ ] KDE auf einem echten Rechner ausprobieren
-- [ ] Auf öffentlich umstellen
+- [x] Auf öffentlich umstellen (26.12.2026)
 
 ## Funktionen
 - [x] Seitenleiste neu: Angeheftet, Ordner, Laufwerke, Server; umschaltbar zwischen Fächern und Liste (25.12.2026)

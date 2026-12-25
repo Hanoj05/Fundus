@@ -2,6 +2,12 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
 
+## 2026-12-26 – Fundus ist öffentlich
+- Damit andere es nutzen können. Vorher ist die ganze Historie nach Schlüsseln, Adressen und privaten Pfaden durchsucht
+  worden. Fehler lassen sich auf GitHub unter „Issues“ melden.
+- Haken: Jeder Push ist sofort für alle sichtbar, auch `docs/`. Private Notizen gehören nicht mehr hierher.
+- Zurück: Auf GitHub in den Einstellungen wieder auf privat stellen. Schon gezogene Kopien bleiben.
+
 ## 2026-12-25 – Lizenz GPL-3.0
 - Jeder darf Fundus nutzen und ändern, muss geänderte Fassungen aber mit Quellcode weitergeben. Das fertige Programm nutzt
   Poppler, das selbst unter der GPL steht.
