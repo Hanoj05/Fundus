@@ -1,0 +1,34 @@
+#!/bin/bash
+# Oberflächentest: ./pruefen.sh [Ablauf …], ohne Angabe alle zugleich.
+# Jeder Ablauf bekommt eine eigene unsichtbare GNOME-Sitzung samt Einstellungen, Papierkorb und Beispieldateien;
+# die eigenen Dateien und Einstellungen bleiben unberührt. Bilder landen in target/bilder.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+./bauen.sh build --features pruefung
+bilder=$PWD/target/bilder; mkdir -p "$bilder"
+
+pruefe() {
+    local basis lauf
+    basis=$(mktemp -d "$HOME/.cache/fundus-pruefung-XXXXXX"); lauf=$(mktemp -d)
+    mkdir -p "$basis"/{config/gtk-3.0,data,cache}
+    cp -a beispiele "$basis/w"
+    printf "file://$basis/w/%s\n" Urlaub Projekte Rechnungen Musik > "$basis/config/gtk-3.0/bookmarks"
+    env -u DISPLAY -u WAYLAND_DISPLAY XDG_CONFIG_HOME="$basis/config" XDG_DATA_HOME="$basis/data" \
+        XDG_CACHE_HOME="$basis/cache" XDG_RUNTIME_DIR="$lauf" GTK_A11Y=none GVFS_DISABLE_FUSE=1 \
+        FUNDUS_PRUEFUNG="$1" FUNDUS_BILDER="$bilder" G_DEBUG="${G_DEBUG:-}" \
+        timeout 70 dbus-run-session -- mutter --headless --no-x11 --wayland-display fundus-0 \
+        --virtual-monitor 1400x900 -- bash -c \
+        'WAYLAND_DISPLAY=fundus-0 GDK_BACKEND=wayland "$0" "$1"; kill $PPID' \
+        "$PWD/target/debug/fundus" "$basis/w" > "$bilder/$1.log" 2>&1 || true
+    # gvfs schreibt beim Beenden noch kurz nach
+    rm -rf "$basis" "$lauf" 2>/dev/null || { sleep 1; rm -rf "$basis" "$lauf"; }
+    echo "== $1"; grep -E '^(OK|FAIL|FERTIG|     )|panicked|CRITICAL|Gtk-WARNING|Adwaita-WARNING' "$bilder/$1.log"
+}
+
+[[ $# -gt 0 ]] || set -- maus tasten dialoge besonderes modell rest schmal zeit reiter dienst apps
+for ablauf; do pruefe "$ablauf" & done
+wait
+cd "$bilder"
+fertig=$(grep -lE '^FERTIG' "${@/%/.log}" | wc -l) || true
+if [[ $fertig -lt $# ]] || grep -H '^FAIL' "${@/%/.log}"; then echo "Nicht alles bestanden."; exit 1; fi
+echo "Alles bestanden: $(cat "${@/%/.log}" | grep -c '^OK') Prüfungen."

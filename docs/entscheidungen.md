@@ -1,0 +1,49 @@
+# Entscheidungen
+
+Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
+
+## 2026-12-25 – Archive, Skripte und Netzlaufwerke
+- Fundus nutzt die Skripte aus dem Ordner von GNOME Dateien (`~/.local/share/nautilus/scripts`) mit, statt eigene zu
+  verlangen. So bleiben „Send to Claude“ und „Open in Claude Code“ auch dann aktuell, wenn Claude sie ändert.
+- Archive werden beim Öffnen neben sich entpackt, wie in GNOME Dateien.
+- Samba meldet keine Änderungen. Fundus liest solche Ordner deshalb nach jedem eigenen Vorgang neu ein.
+- Zurück: Archive über „Öffnen mit …“ einer anderen App geben; der Rest steckt in `src/util.rs`, `src/window.rs` und
+  `src/folder.rs`.
+
+## 2026-12-25 – Fundus ersetzt GNOME Dateien
+- `./install.sh --standard` stellt Ordner, „Im Ordner anzeigen“ und das Dock um. Ein eigener Schalter, damit ein
+  einfaches `./install.sh` nur aktualisiert und nichts am System umstellt.
+- GNOME Dateien bleibt installiert, weil es die Fenster zum Öffnen und Speichern stellt.
+- Haken: Fundus übernimmt „Im Ordner anzeigen“ auch ohne den Schalter, solange es läuft.
+- Zurück: `./install.sh --zurueck`
+
+## 2026-12-24 – Projekttool wieder entfernt
+- Jonah nutzt es nicht mehr. README, Ideen, Roadmap und Entscheidungen bleiben, sie sind auch ohne das Werkzeug nützlich.
+- Zurück: `.projekttool` und die Befehle `projekt-init` und `projekt-update` aus dem Projekttool-Repo wieder hineinkopieren.
+
+## 2026-12-24 – Jeder Tab ist ein Ordnerreiter, der Pfad nicht mehr
+- Vorher sahen die Teile des Pfads wie Tabs aus, die echten Tabs lagen in einer fremd wirkenden Leiste. Jetzt ist, was
+  wie ein Tab aussieht, auch einer.
+- Haken: Die Leiste ist selbst gebaut (`src/tabstrip.rs`), weil sich die von libadwaita nicht je Tab färben lässt.
+- Zurück: `adw::TabBar` in `src/window.rs` einsetzen, wie es am selben Tag kurz war.
+
+## 2026-12-24 – „Ablage“ heißt jetzt „Fundus“
+- „Ablage“ klang nach Büro. Fundus ist ein Vorrat, in dem man etwas findet.
+- Umbenannt sind Programm, Befehl, App-Kennung (`de.aislop.Fundus`), Ordner und die Orte der Einstellungen.
+- Haken: Einstellungen der Python-Fassung werden nicht mehr mitbenutzt.
+- Zurück: überall „Fundus“ durch „Ablage“ ersetzen, auch bei Dateinamen in `data/`, und neu bauen.
+
+## 2026-12-24 – Eigenes Projekt statt Unterordner von „ai slop“
+- Ablage (heute Fundus) soll langfristig GNOME Dateien ersetzen und wird weiter gepflegt.
+- Die Python-Fassung bleibt in „ai slop“, sie wird nicht weiterentwickelt.
+- Zurück: Ordner wieder dorthin verschieben und in der dortigen `CLAUDE.md` eintragen.
+
+## 2026-12-24 – Rust statt Python
+- Große Ordner laden mehr als doppelt so schnell, Start und Speicherbedarf sind etwas besser.
+- Haken: Änderungen müssen erst gebaut werden, dafür braucht es Podman.
+- Zurück: `./install.sh` im Ordner der Python-Fassung. Seit der Umbenennung hat sie eigene Einstellungen.
+
+## 2026-12-24 – Projekttool eingeführt
+- Gleiche Struktur wie in den anderen Projekten (README, CLAUDE.md, Ideen, Roadmap, Entscheidungen),
+  damit Jonah und Claude sich sofort zurechtfinden und der Projekttool-Reader alles anzeigt.
+- Zurück: Dateien löschen, `.projekttool` und `.claude/commands/projekt-*.md` entfernen.
