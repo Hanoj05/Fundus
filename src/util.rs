@@ -412,7 +412,7 @@ pub fn run_script(name: &str, here: &gio::File, files: &[gio::File]) -> Result<(
 
 pub fn open_terminal(path: &Path) -> Result<(), String> {
     let terminals = [("ptyxis", "--new-window -d"), ("kgx", "--working-directory"),
-        ("gnome-terminal", "--working-directory"), ("xdg-terminal-exec", "")];
+        ("gnome-terminal", "--working-directory"), ("konsole", "--workdir"), ("xdg-terminal-exec", "")];
     let (name, option) = terminals.into_iter().find(|(name, _)| glib::find_program_in_path(name).is_some())
         .ok_or("Kein Terminal gefunden.")?;
     let path = glib::shell_quote(path);

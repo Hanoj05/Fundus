@@ -2,6 +2,15 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
 
+## 2026-12-25 – Fundus läuft auch unter KDE Plasma
+- Beim Teilen landet Fundus auch bei Leuten mit KDE. `./install.sh --standard` wäre dort mittendrin abgebrochen und hätte
+  das System halb umgestellt. Jetzt erkennt es KDE und ersetzt Dolphin, auf anderen Oberflächen lehnt es vorher ab.
+- Die Symbole kommen dort von Adwaita statt von Breeze, dem fehlen einige. „Terminal hier öffnen“ kennt jetzt Konsole.
+- Geprüft in einem Container mit Plasma 6.8: Installer, Ordner öffnen, „Im Ordner anzeigen“, Fenster zum Öffnen,
+  Terminal, Papierkorb, Vorschaubilder. Noch nicht auf einem echten Rechner.
+- Haken: Unter KDE müssen neun Pakete dazu, sie stehen in der README. Ausschneiden zwischen Fundus und Dolphin kopiert nur.
+- Zurück: Diesen Commit mit `git revert` rückgängig machen.
+
 ## 2026-12-25 – Fundus liegt auf GitHub, erst privat
 - Jonah möchte Fundus mit anderen teilen. Für öffentlich fehlen noch Lizenz, README für andere und ein neues Bild, siehe
   [Roadmap](roadmap.md).

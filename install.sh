@@ -1,23 +1,27 @@
 #!/bin/bash
 # Installiert oder aktualisiert Fundus für den aktuellen Benutzer (ohne root).
 #   ./install.sh              bauen und installieren, auch für Updates
-#   ./install.sh --standard   dasselbe, und Fundus ersetzt GNOME Dateien
-#   ./install.sh --zurueck    GNOME Dateien ist wieder Standard, Fundus bleibt installiert
+#   ./install.sh --standard   dasselbe, und Fundus ersetzt GNOME Dateien, unter KDE Dolphin
+#   ./install.sh --zurueck    der alte Dateiexplorer ist wieder Standard, Fundus bleibt installiert
 #   ./install.sh --entfernen  zurückstellen und Fundus entfernen
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 id=de.aislop.Fundus
+case ${XDG_CURRENT_DESKTOP:-} in
+    *KDE*) umgebung=kde alt=org.kde.dolphin.desktop alt_name=Dolphin ;;
+    *) umgebung=gnome alt=org.gnome.Nautilus.desktop alt_name='GNOME Dateien' ;;
+esac
 share=${XDG_DATA_HOME:-$HOME/.local/share}
 start=$HOME/.local/bin/fundus
 desktop=$share/applications/$id.desktop
 icon=icons/hicolor/scalable/apps/$id.svg
-# geht dem gleichnamigen Dienst von GNOME Dateien in /usr/share vor
+# geht dem Dienst von GNOME Dateien oder Dolphin in /usr/share vor
 dienst=$share/dbus-1/services/org.freedesktop.FileManager1.service
 # Fenster zum Öffnen und Speichern in anderen Apps
 auswahl=$share/dbus-1/services/org.freedesktop.impl.portal.desktop.fundus.service
 portal=$share/xdg-desktop-portal/portals/fundus.portal
-portalwahl=${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal/gnome-portals.conf
+portalwahl=${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal/$umgebung-portals.conf
 
 dienste_neu_lesen() {
     busctl --user --quiet call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig
@@ -47,8 +51,8 @@ portal_an() {
     fi
     mkdir -p "$(dirname "$portalwahl")"
     # die eigene Datei ersetzt die des Systems ganz, deshalb deren Inhalt mitnehmen
-    { echo '# von Fundus, siehe install.sh'; cat /usr/share/xdg-desktop-portal/gnome-portals.conf
-      echo 'org.freedesktop.impl.portal.FileChooser=fundus;gnome;gtk;'; } > "$portalwahl"
+    { echo '# von Fundus, siehe install.sh'; cat "/usr/share/xdg-desktop-portal/$umgebung-portals.conf"
+      echo "org.freedesktop.impl.portal.FileChooser=fundus;$umgebung;gtk;"; } > "$portalwahl"
 }
 
 portal_aus() {
@@ -57,8 +61,8 @@ portal_aus() {
 }
 
 zurueck() {
-    typen_umstellen "$id.desktop" org.gnome.Nautilus.desktop
-    dock "$id.desktop" org.gnome.Nautilus.desktop
+    typen_umstellen "$id.desktop" "$alt"
+    dock "$id.desktop" "$alt"
     rm -f "$dienst"
     portal_aus
     dienste_neu_lesen
@@ -69,7 +73,7 @@ case ${1:-} in ''|--standard|--zurueck|--entfernen) ;; *) sed -n '2,6s/^# *//p' 
 
 if [[ ${1:-} == --zurueck ]]; then
     zurueck
-    echo "GNOME Dateien ist wieder für alles zuständig."
+    echo "$alt_name ist wieder für alles zuständig."
     exit
 fi
 
@@ -79,6 +83,12 @@ if [[ ${1:-} == --entfernen ]]; then
     update-desktop-database -q "$share/applications" 2>/dev/null || true
     echo "Fundus ist entfernt. Einstellungen liegen noch in ~/.config/fundus."
     exit
+fi
+
+# vor der ersten Änderung prüfen, sonst bliebe das System halb umgestellt
+if [[ ${1:-} == --standard && ! -e /usr/share/xdg-desktop-portal/$umgebung-portals.conf ]]; then
+    echo "--standard geht nur unter GNOME und KDE Plasma. Ohne --standard lässt sich Fundus trotzdem installieren."
+    exit 1
 fi
 
 ./bauen.sh
@@ -99,12 +109,12 @@ if [[ ${1:-} == --standard ]]; then
     dienste_neu_lesen
     systemctl --user try-restart xdg-desktop-portal
     xdg-mime default "$id.desktop" inode/directory
-    typen_umstellen org.gnome.Nautilus.desktop "$id.desktop"
-    dock org.gnome.Nautilus.desktop "$id.desktop"
-    echo "Fundus ersetzt jetzt GNOME Dateien, auch beim Öffnen und Speichern in anderen Apps."
+    typen_umstellen "$alt" "$id.desktop"
+    dock "$alt" "$id.desktop"
+    echo "Fundus ersetzt jetzt $alt_name, auch beim Öffnen und Speichern in anderen Apps."
     echo "Zurück: ./install.sh --zurueck"
 elif [[ ! -e $dienst ]]; then
-    echo "GNOME Dateien damit ersetzen: ./install.sh --standard"
+    echo "$alt_name damit ersetzen: ./install.sh --standard"
 fi
 if busctl --user status "$id" &> /dev/null; then
     offen=$(busctl --user --list tree "$id" | grep -c '/window/') || true
