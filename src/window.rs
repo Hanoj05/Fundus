@@ -177,7 +177,7 @@ const ACTIONS: &[(&str, Act)] = &[
     ("shortcuts", |w, _| show_shortcuts(w)),
     ("about", |w, _| {
         adw::AboutDialog::builder().application_name("Fundus").application_icon(APP_ID)
-            .version(env!("CARGO_PKG_VERSION")).developer_name("ai slop")
+            .version(env!("CARGO_PKG_VERSION")).developer_name("ai slop").license_type(gtk::License::Gpl30Only)
             .comments("Ein schöner, vollständiger Dateiexplorer für GNOME.").build().present(Some(&w.widget));
     }),
 ];

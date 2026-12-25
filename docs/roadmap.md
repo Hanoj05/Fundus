@@ -15,8 +15,8 @@ Nichts.
 
 ## Mit anderen teilen
 - [x] Privates Repo auf GitHub (25.12.2026)
-- [ ] Lizenz festlegen und als Datei dazulegen, Vorschlag: GPL-3.0, weil Fundus Poppler nutzt
-- [ ] README für andere: ohne „Alte Fassung“ und eigene Pfade, mit neuem Bild (das jetzige zeigt die alte Seitenleiste)
+- [x] Lizenz GPL-3.0 (25.12.2026)
+- [x] README für andere, mit neuem Bild (25.12.2026)
 - [x] Läuft unter KDE Plasma und ersetzt dort Dolphin (25.12.2026)
 - [ ] KDE auf einem echten Rechner ausprobieren
 - [ ] Auf öffentlich umstellen
