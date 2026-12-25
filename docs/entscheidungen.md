@@ -2,6 +2,12 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
 
+## 2026-12-25 – Lizenz GPL-3.0
+- Jeder darf Fundus nutzen und ändern, muss geänderte Fassungen aber mit Quellcode weitergeben. Das fertige Programm nutzt
+  Poppler, das selbst unter der GPL steht.
+- Genau Version 3 (`GPL-3.0-only`): „oder später“ lässt sich jederzeit ergänzen, aber nicht zurücknehmen.
+- Zurück: Solange aller Code von Jonah ist, kann er die Lizenz wechseln. Schon Weitergegebenes bleibt unter der GPL.
+
 ## 2026-12-25 – Fundus läuft auch unter KDE Plasma
 - Beim Teilen landet Fundus auch bei Leuten mit KDE. `./install.sh --standard` wäre dort mittendrin abgebrochen und hätte
   das System halb umgestellt. Jetzt erkennt es KDE und ersetzt Dolphin, auf anderen Oberflächen lehnt es vorher ab.

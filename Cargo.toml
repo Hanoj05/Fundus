@@ -2,6 +2,7 @@
 name = "fundus"
 version = "2.0.0"
 edition = "2024"
+license = "GPL-3.0-only"
 
 [features]
 pruefung = []  # Oberflächentest, siehe src/pruefung.rs
