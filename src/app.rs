@@ -84,6 +84,11 @@ pub fn run() -> glib::ExitCode {
 impl App {
     fn start(gtk: &adw::Application) {
         let display = gdk::Display::default().unwrap();
+        // Breeze von KDE kennt einige unserer Symbole nicht oder nur in bunt
+        let settings = gtk::Settings::for_display(&display);
+        if settings.gtk_icon_theme_name().is_some_and(|name| name.starts_with("breeze")) {
+            settings.set_gtk_icon_theme_name(Some("Adwaita"));
+        }
         let css = gtk::CssProvider::new();
         css.load_from_string(include_str!("style.css"));
         gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);

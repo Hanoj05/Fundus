@@ -51,3 +51,5 @@ Status-Kennzeichen: 💭 nur Idee · 🤔 wird ernsthaft überlegt · ➡️ in 
 ## Fundus selbst
 - ➡️ **Auf GitHub legen** {#i22} – Erst privat, als Kopie außerhalb des Rechners; öffentlich, sobald Lizenz und README
   so weit sind
+- 💭 **Ausschneiden mit Dolphin** {#i23} – KDE markiert ausgeschnittene Dateien anders als GNOME, deshalb wird daraus
+  zwischen Fundus und Dolphin eine Kopie
