@@ -10,7 +10,8 @@ Nichts.
 - [x] Netzlaufwerk mit dem Samba-Server getestet (25.12.2026)
 - [x] Archive aus anderen Apps, Skripte und „Zu Steam hinzufügen“ (25.12.2026)
 - [ ] Mit echten Geräten testen: USB-Stick, Handy, „Als Administrator öffnen“
-- [ ] Neues Logo auswählen (acht Entwürfe in `target/logos`)
+- [x] Neues Logo: Katze in der Pappmappe (25.12.2026)
+- [x] Eigene Fenster zum Öffnen und Speichern in anderen Apps (25.12.2026)
 
 ## Funktionen
 - [x] Neu in Rust geschrieben, gleiche Funktionen wie die Python-Fassung (24.12.2026)

@@ -51,6 +51,23 @@ pub fn app() -> Rc<App> {
 }
 
 pub fn run() -> glib::ExitCode {
+    if is_chooser() {
+        // eigener Prozess: Ein Absturz oder Update des einen stört den anderen nicht
+        let gtk = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::NON_UNIQUE)
+            .inactivity_timeout(10_000).build();
+        gtk.connect_startup(App::start);
+        gtk.connect_activate(|gtk| {
+            drop(gtk.hold()); // ab jetzt zählt die Frist bis zum Beenden
+            #[cfg(feature = "pruefung")]
+            {
+                std::mem::forget(gtk.hold());
+                crate::pruefung::start();
+            }
+        });
+        let code = gtk.run_with_args::<&str>(&[]);
+        APP.take();
+        return code;
+    }
     let gtk = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
     gtk.connect_startup(App::start);
     gtk.connect_activate(|_| app().new_window(&[start_page()]));
@@ -102,6 +119,13 @@ impl App {
             }
         });
         adw::StyleManager::default().connect_dark_notify(|_| app().windows().iter().for_each(|w| w.on_dark()));
+        if is_chooser() {
+            let bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE);
+            if let Err(e) = bus.and_then(|bus| crate::chooser::start(&bus)) {
+                eprintln!("Öffnen und Speichern für andere Apps ist nicht verfügbar: {e}");
+            }
+            return; // um Abgelaufenes kümmert sich das eigentliche Fundus
+        }
         if let Some(Err(e)) = gtk.dbus_connection().map(|bus| crate::service::start(&bus)) {
             eprintln!("„Im Ordner anzeigen“ ist nicht verfügbar: {e}");
         }
@@ -207,7 +231,11 @@ impl App {
 
     /// Ändert Merkzettel und zeigt das überall; false, wenn es nicht geklappt hat.
     pub fn change_marks(&self, change: impl FnOnce(&mut Marks) -> io::Result<()>) -> bool {
-        let result = change(&mut self.marks.borrow_mut());
+        let result = {
+            let mut marks = self.marks.borrow_mut();
+            marks.reload();
+            change(&mut marks)
+        };
         if let (Err(e), Some(window)) = (&result, self.parent_for(0)) {
             window.toast(&e.to_string(), false);
         }

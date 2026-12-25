@@ -4,6 +4,7 @@ mod app;
 mod art;
 mod browser;
 mod canvas;
+mod chooser;
 mod details;
 mod dialogs;
 mod ffi;
@@ -30,6 +31,11 @@ fn main() -> gtk::glib::ExitCode {
             std::env::set_var("FUNDUS_LANGUAGE", original);
         }
         std::env::set_var("LANGUAGE", "de");
+        if util::is_chooser() {
+            // Das Portal wartet beim Start auf uns; fragten GTK und Adwaita es dabei nach Einstellungen, stünden beide still
+            std::env::set_var("ADW_DISABLE_PORTAL", "1");
+            std::env::set_var("GDK_DEBUG", "no-portals");
+        }
     }
     app::run()
 }

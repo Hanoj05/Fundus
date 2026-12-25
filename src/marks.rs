@@ -100,6 +100,11 @@ impl Marks {
         Self { path, data }
     }
 
+    /// Vor jeder Änderung: Fundus und seine Auswahlfenster schreiben in dieselbe Datei.
+    pub fn reload(&mut self) {
+        *self = Self::load(std::mem::take(&mut self.path));
+    }
+
     fn save(&self) -> io::Result<()> {
         write_atomic(&self.path, &serde_json::to_string_pretty(&self.data)?)
     }
@@ -300,5 +305,16 @@ mod tests {
         assert_eq!(marks.get(Some(Path::new("/x"))).unwrap().day(Key::Expire), Some(plus(&today, 1)));
         let labels: Vec<_> = [-1, 0, 1, 3, 9].iter().map(|n| day_label(&plus(&today, *n), &today)).collect();
         assert_eq!(labels, ["fällig", "heute", "morgen", "3 Tage", "02.01."]);
+    }
+
+    #[test]
+    fn two_processes_keep_each_others_notes() {
+        let (mut s, _) = setup();
+        let mut other = Marks::load(s.dir.join("merk.json"));
+        s.marks.set_note(&["/eins".into()], "1").unwrap();
+        other.reload();
+        other.set_note(&["/zwei".into()], "2").unwrap();
+        s.marks.reload();
+        assert_eq!(s.marks.data.keys().collect::<Vec<_>>(), ["/eins", "/zwei"]);
     }
 }

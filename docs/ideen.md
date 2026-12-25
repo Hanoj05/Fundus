@@ -6,8 +6,7 @@ wandert sie als Aufgabe in [`roadmap.md`](roadmap.md) und die Begründung nach [
 Status-Kennzeichen: 💭 nur Idee · 🤔 wird ernsthaft überlegt · ➡️ in die Roadmap übernommen
 
 ## Ersatz für GNOME Dateien (Stand 24.12.2026)
-- 💭 **Eigene Öffnen- und Speichern-Fenster** {#i1} – Die stellt bisher GNOME Dateien bereit, deshalb muss es
-  installiert bleiben
+- ➡️ **Eigene Öffnen- und Speichern-Fenster** {#i1} – Die stellte bisher GNOME Dateien bereit
 - ➡️ **Skripte aus GNOME Dateien** {#i21} – „Send to Claude“ und „Open in Claude Code“ im Rechtsklick anbieten
 
 ## Ist das sicher? (Stand 24.12.2026)

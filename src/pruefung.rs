@@ -21,6 +21,9 @@ pub fn start() {
     glib::spawn_future_local(async move {
         let run = async {
             wait(1200).await;
+            if name == "auswahl" {
+                return choosing(PathBuf::from(std::env::args().nth(2).unwrap())).await;
+            }
             let window = app().windows()[0].clone();
             let browser = window.browser().unwrap();
             let t = Test { root: browser.here().path().unwrap(), w: window, b: browser, pointer: Pointer::new() };
@@ -48,6 +51,145 @@ pub fn start() {
         println!("{code}");
         std::process::exit(0);
     });
+}
+
+type Answered = Rc<std::cell::RefCell<Option<(u32, glib::VariantDict)>>>;
+
+/// Fragt über das Portal nach Dateien, wie es andere Apps tun. Liefert die spätere Antwort und das neue Fenster.
+async fn ask(root: &Path, method: &str, options: &[(&str, glib::Variant)]) -> (Answered, Option<Test>) {
+    const PORTAL: &str = "org.freedesktop.portal.Desktop";
+    let bus = gio::bus_get_future(gio::BusType::Session).await.unwrap();
+    let answer = Answered::default();
+    let dict = glib::VariantDict::new(None);
+    options.iter().for_each(|(key, value)| dict.insert_value(key, value));
+    if !dict.contains("current_folder") {
+        let mut folder = root.to_str().unwrap().as_bytes().to_vec();
+        folder.push(0);
+        dict.insert_value("current_folder", &folder.to_variant());
+    }
+    let arguments = glib::Variant::tuple_from_iter(["".to_variant(), "Testfrage".to_variant(), dict.end()]);
+    let result = bus.call_future(Some(PORTAL), "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.FileChooser", method, Some(&arguments), None, gio::DBusCallFlags::NONE, 9000).await;
+    let Ok(handle) = result else {
+        println!("FAIL {method}: {result:?}");
+        return (answer, None);
+    };
+    let path = handle.child_value(0).str().unwrap().to_string();
+    let slot = answer.clone();
+    let subscription = bus.subscribe_to_signal(Some(PORTAL), Some("org.freedesktop.portal.Request"), Some("Response"),
+        Some(&path), None, gio::DBusSignalFlags::NONE, move |signal| {
+            let results = glib::VariantDict::new(Some(&signal.parameters.child_value(1)));
+            slot.replace(Some((signal.parameters.child_value(0).get().unwrap(), results)));
+        });
+    std::mem::forget(subscription);
+    // das erste Fenster braucht unter Last länger
+    for _ in 0..50 {
+        wait(100).await;
+        if app().windows().first().and_then(|w| w.browser()).is_some_and(|b| !b.names().is_empty()) {
+            break;
+        }
+    }
+    wait(600).await;
+    let window = app().windows().first().cloned();
+    let test = window.map(|w| Test { root: root.into(), b: w.browser().unwrap(), w, pointer: Pointer::new() });
+    (answer, test)
+}
+
+fn uris(answer: &Answered) -> Vec<String> {
+    answer.borrow().as_ref().and_then(|(_, d)| d.lookup::<Vec<String>>("uris").ok().flatten()).unwrap_or_default()
+}
+
+fn code(answer: &Answered) -> Option<u32> {
+    answer.borrow().as_ref().map(|(code, _)| *code)
+}
+
+/// Die Fenster zum Öffnen und Speichern in anderen Apps.
+async fn choosing(root: PathBuf) {
+    let uri = |name: &str| glib::filename_to_uri(root.join(name), None).unwrap().to_string();
+    let button = |t: &Test, label: &str| find_all(t.w.widget.upcast_ref(), &|w| {
+        w.is_mapped() && w.downcast_ref::<gtk::Button>().is_some_and(|b| b.label().as_deref() == Some(label))
+    }).pop().and_downcast::<gtk::Button>();
+    let enabled = |t: &Test, label: &str| button(t, label).is_some_and(|b| b.is_sensitive());
+    let press = async |t: &Test, label: &str| {
+        if let Some(button) = button(t, label) { button.emit_clicked() }
+        wait(700).await;
+    };
+    let bytes = |text: &str| [text.as_bytes(), &[0]].concat().to_variant();
+    let focused_text = |t: &Test| gtk::prelude::GtkWindowExt::focus(&t.w.widget).and_downcast::<gtk::Text>();
+
+    let filters = vec![("Bilder", vec![(1u32, "image/*")]), ("Texte", vec![(0u32, "*.txt")])].to_variant();
+    let choices = vec![("klein", "Verkleinern", Vec::<(&str, &str)>::new(), "true"),
+        ("art", "Art", vec![("a", "Erste"), ("b", "Zweite")], "b")].to_variant();
+    let (answer, t) = ask(&root, "OpenFile", &[("filters", filters.clone()), ("choices", choices)]).await;
+    let Some(t) = t else { return println!("FAIL kein Fenster") };
+    let folders = ["Link", "Musik", "Projekte", "Rechnungen", "Urlaub"];
+    let photos = ["Foto 1.jpg", "Foto 2.jpg", "Foto 3.jpg", "Foto 10.jpg"];
+    check("Filter zeigt nur Bilder und Ordner", t.all() == [&folders[..], &photos[..]].concat(), t.all());
+    check("ohne Auswahl kein Öffnen", !enabled(&t, "Öffnen"), ());
+    t.select(&["Foto 1.jpg", "Foto 2.jpg"]).await;
+    check("nur eine Datei erlaubt", !enabled(&t, "Öffnen"), ());
+    t.select(&["Foto 2.jpg"]).await;
+    picture(&t.w.widget, "auswahl-oeffnen");
+    press(&t, "Öffnen").await;
+    check("Datei geöffnet", code(&answer) == Some(0) && uris(&answer) == [uri("Foto 2.jpg")], uris(&answer));
+    let chosen = answer.borrow().as_ref().and_then(|(_, d)| d.lookup::<Vec<(String, String)>>("choices").ok().flatten());
+    let wanted = vec![("klein".to_string(), "true".to_string()), ("art".into(), "b".into())];
+    check("Zusatzfragen beantwortet", chosen.as_ref() == Some(&wanted), chosen);
+    check("Fenster ist zu", app().windows().is_empty(), app().windows().len());
+
+    let (answer, t) = ask(&root, "OpenFile", &[("multiple", true.to_variant())]).await;
+    let t = t.unwrap();
+    t.select(&["Urlaub"]).await;
+    press(&t, "Öffnen").await;
+    check("Ordner wird betreten statt gewählt", t.here() == "Urlaub" && code(&answer).is_none(), t.here());
+    t.go(&t.file("")).await;
+    t.select(&["Brief.pdf", "Ton.ogg"]).await;
+    t.act("open").await;
+    check("mehrere per Doppelklick", uris(&answer) == [uri("Brief.pdf"), uri("Ton.ogg")], uris(&answer));
+
+    let (answer, t) = ask(&root, "OpenFile", &[("directory", true.to_variant())]).await;
+    let t = t.unwrap();
+    t.select(&["Brief.pdf"]).await;
+    check("Datei ist kein Ordner", !enabled(&t, "Auswählen"), ());
+    t.select(&["Musik"]).await;
+    press(&t, "Auswählen").await;
+    check("Ordner gewählt", uris(&answer) == [uri("Musik")], uris(&answer));
+
+    let (answer, t) = ask(&root, "SaveFile", &[("current_name", "Neu.txt".to_variant())]).await;
+    let t = t.unwrap();
+    check("Name ohne Endung markiert", focused_text(&t).and_then(|f| f.selection_bounds()) == Some((0, 3)), ());
+    t.pointer.text("alt");
+    wait(300).await;
+    picture(&t.w.widget, "auswahl-speichern");
+    t.pointer.key(&["Return"]);
+    wait(700).await;
+    check("Speichern", code(&answer) == Some(0) && uris(&answer) == [uri("alt.txt")], uris(&answer));
+
+    let (answer, t) = ask(&root, "SaveFile", &[("current_file", bytes(root.join("Brief.pdf").to_str().unwrap()))]).await;
+    let t = t.unwrap();
+    press(&t, "Speichern").await;
+    check("Überschreiben fragt", t.heading().contains("ersetzen") && code(&answer).is_none(), t.heading());
+    picture(&t.w.widget, "auswahl-ersetzen");
+    t.press("Ersetzen").await;
+    check("danach gespeichert", uris(&answer) == [uri("Brief.pdf")], uris(&answer));
+    check("Datei selbst bleibt unberührt", fs::metadata(root.join("Brief.pdf")).unwrap().len() > 0, ());
+
+    let (answer, t) = ask(&root, "SaveFile", &[("current_name", "../heraus.txt".to_variant())]).await;
+    let t = t.unwrap();
+    check("Name mit Pfad wird abgelehnt", !enabled(&t, "Speichern"), ());
+    t.pointer.key(&["Escape"]);
+    wait(600).await;
+    check("Escape bricht ab", code(&answer) == Some(1) && app().windows().is_empty(), code(&answer));
+
+    let files = vec![[b"a.txt".as_slice(), &[0]].concat(), [b"Brief.pdf".as_slice(), &[0]].concat()].to_variant();
+    let (answer, t) = ask(&root, "SaveFiles", &[("files", files)]).await;
+    press(&t.unwrap(), "Speichern").await;
+    check("mehrere Dateien ablegen", uris(&answer) == [uri("a.txt"), uri("Brief (2).pdf")], uris(&answer));
+
+    let (answer, t) = ask(&root, "OpenFile", &[]).await;
+    t.unwrap().w.widget.close();
+    wait(600).await;
+    check("Fenster schließen bricht ab", code(&answer) == Some(1), code(&answer));
 }
 
 async fn wait(ms: u64) {

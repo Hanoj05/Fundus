@@ -4,6 +4,7 @@ use crate::app::app;
 use crate::art::{COLORS, rect};
 use crate::browser::{Browser, COLUMNS, VIEW_KEYS, allows};
 use crate::canvas::Canvas;
+use crate::chooser::Chooser;
 use crate::details::Details;
 use crate::dialogs::*;
 use crate::marks::{Day, Key, full_date, plus, today};
@@ -396,13 +397,22 @@ pub struct Window {
     closed_tabs: RefCell<Vec<gio::File>>,
     /// Tab, dessen Kontextmenü offen ist
     pub menu_page: RefCell<Option<adw::TabPage>>,
+    /// Nur in Fenstern, in denen eine andere App nach Dateien fragt
+    pub chooser: Option<Rc<Chooser>>,
     
 }
 
 impl Window {
     pub fn new() -> Rc<Self> {
-        let (width, height, maximized, show_sidebar, show_details) =
+        Self::with(None)
+    }
+
+    pub fn with(chooser: Option<Rc<Chooser>>) -> Rc<Self> {
+        let (mut width, mut height, mut maximized, show_sidebar, mut show_details) =
             pref(|p| (p.width, p.height, p.maximized, p.sidebar, p.details));
+        if chooser.is_some() {
+            (width, height, maximized, show_details) = (1000, 680, false, false);
+        }
         let widget = adw::ApplicationWindow::builder().application(&app().gtk).title("Fundus").default_width(width)
             .default_height(height).width_request(360).height_request(300).css_classes(["fundus"]).build();
         let tabs = adw::TabView::new();
@@ -473,6 +483,9 @@ impl Window {
             .overflow(gtk::Overflow::Hidden).build();
         sheet.add_top_bar(&band);
         sheet.add_top_bar(&tools);
+        if let Some(chooser) = &chooser {
+            sheet.add_bottom_bar(&chooser.widget);
+        }
         let details = Details::new();
         let inner = adw::OverlaySplitView::builder().content(&sheet).sidebar(&details.widget)
             .sidebar_position(gtk::PackType::End).min_sidebar_width(250.0).max_sidebar_width(320.0)
@@ -510,11 +523,14 @@ impl Window {
 
         let this = Rc::new(Self {
             widget, tabs, pathbar, strip, sidebar, jobs, details, inner, outer, toasts, band, summary, sort_label,
-            sidebar_button, closed_tabs: RefCell::default(), menu_page: RefCell::default(),
+            sidebar_button, closed_tabs: RefCell::default(), menu_page: RefCell::default(), chooser,
         });
         app().windows.borrow_mut().push(this.clone());
         this.create_actions();
         this.connect();
+        if let Some(chooser) = &this.chooser {
+            chooser.connect(&this);
+        }
         this.on_dark();
         this.on_sidebar_toggled();
         this.sync_prefs();
@@ -654,7 +670,7 @@ impl Window {
         app().browser_of(&self.tabs.selected_page()?.child())
     }
 
-    fn browsers(&self) -> Vec<Rc<Browser>> {
+    pub fn browsers(&self) -> Vec<Rc<Browser>> {
         (0..self.tabs.n_pages()).filter_map(|i| app().browser_of(&self.tabs.nth_page(i).child())).collect()
     }
 
@@ -669,6 +685,9 @@ impl Window {
     pub fn add_marked_tab(&self, file: &gio::File, select: bool, marked: Vec<gio::File>) {
         let browser = Browser::new();
         app().browsers.borrow_mut().push(browser.clone());
+        if let Some(chooser) = &self.chooser {
+            browser.set_only(chooser.only());
+        }
         let parent = self.tabs.selected_page();
         let page = match &parent {
             Some(parent) => self.tabs.add_page(&browser.widget, Some(parent)),
@@ -722,6 +741,9 @@ impl Window {
         if self.is_open(browser) {
             self.details.update(browser);
             self.update_actions();
+            if let Some(chooser) = &self.chooser {
+                chooser.update(browser);
+            }
         }
     }
 
@@ -754,6 +776,9 @@ impl Window {
             }
         });
         save_prefs();
+        if let Some(chooser) = &self.chooser {
+            chooser.cancel();
+        }
         self.browsers().iter().for_each(forget);
         self.sidebar.close();
         self.pathbar.close();
@@ -858,6 +883,9 @@ impl Window {
         let (folders, files): (Vec<_>, Vec<_>) = infos.iter().partition(|i| is_dir(i));
         if let ([folder], true) = (&folders[..], files.is_empty()) {
             return browser.go(&real_file(folder));
+        }
+        if let Some(chooser) = &self.chooser {
+            return chooser.accept(self);
         }
         folders.iter().for_each(|info| self.add_tab(&real_file(info), false));
         if !files.is_empty() && browser.at("trash") {

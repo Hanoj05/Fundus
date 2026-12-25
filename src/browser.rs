@@ -209,6 +209,8 @@ pub struct Browser {
 
     pub folder: Rc<Folder>,
     filter: gtk::CustomFilter,
+    /// Dateitypen, nach denen eine andere App fragt; Ordner bleiben sichtbar
+    only: Rc<RefCell<Option<gtk::FileFilter>>>,
     pub timeline: Rc<Timeline>,
     pub filtered: gtk::FilterListModel,
     pub sorted: gtk::SortListModel,
@@ -267,9 +269,10 @@ impl Browser {
     pub fn new() -> Rc<Self> {
         let folder = Folder::new();
         let timeline = Timeline::new();
-        let filter = gtk::CustomFilter::new(glib::clone!(#[weak] timeline, #[upgrade_or] true, move |item| {
+        let only = Rc::<RefCell<Option<gtk::FileFilter>>>::default();
+        let filter = gtk::CustomFilter::new(glib::clone!(#[weak] timeline, #[strong] only, #[upgrade_or] true, move |item| {
             let info = item.downcast_ref::<gio::FileInfo>().unwrap();
-            not_hidden(info) && (timeline.range.get().is_none() || timeline.contains(mtime(info) as f64))
+            only.borrow().as_ref().is_none_or(|only| is_dir(info) || only.match_(info)) && not_hidden(info) && (timeline.range.get().is_none() || timeline.contains(mtime(info) as f64))
         }));
         let filtered = gtk::FilterListModel::new(Some(folder.store.clone()), Some(filter.clone()));
         let sorted = gtk::SortListModel::builder().model(&filtered).incremental(true).build();
@@ -389,7 +392,7 @@ impl Browser {
             pending_select: RefCell::default(), pending_focus: Cell::default(), token: Cell::default(),
             error: RefCell::default(), search_cancel: RefCell::default(), searching: Cell::default(),
             search_running: Cell::default(), selection_queued: Cell::default(), timeline_queued: Cell::default(),
-            applying_sort: Cell::default(), folder, filter, timeline, filtered, sorted, selection, grid, list, columns,
+            applying_sort: Cell::default(), folder, filter, only, timeline, filtered, sorted, selection, grid, list, columns,
             factories, name_sorter, folder_sorter, entry, kind, date, in_content, search_bar, stack, status,
             status_button, status_action: RefCell::default(), start, banner, summary, normal_buttons, trash_buttons,
             more, action_bar, popover, highlighted: RefCell::default(), drag_info: RefCell::default(),
@@ -760,7 +763,9 @@ impl Browser {
         }
         self.update_state();
         window.on_location_changed(self);
-        self.focus_view();
+        if !window.chooser.as_ref().is_some_and(|c| c.take_focus()) {
+            self.focus_view();
+        }
     }
 
     pub fn title(&self) -> String {
@@ -790,6 +795,11 @@ impl Browser {
             self.back.borrow_mut().push(self.here());
             self.navigate(&target, false, vec![]);
         }
+    }
+
+    pub fn set_only(&self, only: Option<gtk::FileFilter>) {
+        self.only.replace(only);
+        self.filter.changed(gtk::FilterChange::Different);
     }
 
     pub fn refresh(&self) {
@@ -997,6 +1007,8 @@ impl Browser {
             self.set_status("document-open-recent-symbolic", "Nichts zuletzt benutzt", None, None);
         } else if self.timeline.range.get().is_some() {
             self.set_status("document-open-recent-symbolic", "Nichts in diesem Zeitraum", None, None);
+        } else if inside > 0 && self.only.borrow().is_some() {
+            self.set_status("folder-symbolic", "Nichts Passendes", Some("Andere Dateitypen sind ausgeblendet."), None);
         } else if inside > 0 {
             let count = count_of(inside, "verstecktes Element", "versteckte Elemente");
             self.set_status("view-conceal-symbolic", "Nur versteckte Dateien", Some(&count),
