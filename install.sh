@@ -85,6 +85,8 @@ fi
 if ldd target/release/fundus | grep 'not found'; then echo "Diese Bibliotheken fehlen."; exit 1; fi
 install -D target/release/fundus "$start"
 install -Dm644 "data/$icon" "$share/$icon"
+# neuer als ein vorhandener icon-theme.cache, sonst gilt der weiter und kennt das Logo nicht
+touch "$share/icons/hicolor"
 mkdir -p "$(dirname "$desktop")"
 # ohne Anführungszeichen um den Pfad: xdg-mime übergeht den Eintrag sonst
 sed "s|@START@|$start|" "data/$id.desktop" > "$desktop"
