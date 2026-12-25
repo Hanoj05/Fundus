@@ -57,6 +57,17 @@ pub fn xdg_path(dir: Dir) -> Option<PathBuf> {
     glib::user_special_dir(dir).filter(|p| *p != glib::home_dir())
 }
 
+/// Persönlicher Ordner und XDG-Ordner stehen immer in der Seitenleiste.
+pub fn always_shown(file: &gio::File) -> bool {
+    file.equal(&home()) || file.path().is_some_and(|path| XDG.iter().any(|(dir, ..)| xdg_path(*dir).as_ref() == Some(&path)))
+}
+
+/// Ordner, an denen laut /etc/fstab Laufwerke hängen.
+pub fn fstab_dirs(text: &str) -> Vec<PathBuf> {
+    text.lines().filter(|l| !l.trim_start().starts_with('#')).filter_map(|l| l.split_whitespace().nth(1))
+        .filter(|dir| dir.starts_with('/')).map(|dir| dir.replace("\\040", " ").into()).collect()
+}
+
 /// Dateiarten für Suche und Bilder: (Name, Anfänge der MIME-Typen); „Ordner“ ist ein Sonderfall.
 pub const KINDS: [(&str, &[&str]); 6] = [
     ("Ordner", &["inode/directory"]),
@@ -94,6 +105,8 @@ pub struct Prefs {
     pub maximized: bool,
     pub columns: Vec<String>,
     pub timeline: bool,
+    /// Seitenleiste in Fächern statt als einfache Liste
+    pub drawers: bool,
 }
 
 pub const GRID_SIZES: [i32; 6] = [56, 76, 104, 140, 190, 260];
@@ -106,6 +119,7 @@ impl Default for Prefs {
             folders_first: true, show_hidden: false, single_click: false, thumbnails: true, sidebar: true,
             details: false, width: 1180, height: 760, maximized: false,
             columns: ["size", "type", "mtime"].map(String::from).into(), timeline: false,
+            drawers: true,
         }
     }
 }
@@ -251,7 +265,12 @@ pub fn location_name(file: &gio::File) -> String {
     } else if let Some(mount) = mount_at(file) {
         mount.name().into()
     } else if root {
-        if file.is_native() { "Dateisystem".into() } else { file.parse_name().into() }
+        if file.is_native() {
+            return "Dateisystem".into();
+        }
+        // Freigaben und Server kurz: „ablage“ statt „smb://server/ablage/“
+        let address = file.parse_name();
+        address.trim_end_matches('/').rsplit('/').next().unwrap_or(&address).into()
     } else {
         name_of(file)
     }
@@ -408,6 +427,13 @@ pub fn open_terminal(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drives_from_fstab() {
+        let text = "# Kommentar\n\nUUID=1 / btrfs ro 0 0\nUUID=2 /mnt/games ext4 defaults 0 2\n\
+            UUID=3 none swap sw 0 0\nUUID=4\t/mnt/Alte\\040Platte ntfs x 0 0\n";
+        assert_eq!(fstab_dirs(text), ["/", "/mnt/games", "/mnt/Alte Platte"].map(PathBuf::from));
+    }
 
     #[test]
     fn broken_prefs_fall_back_one_by_one() {

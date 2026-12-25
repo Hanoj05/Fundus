@@ -53,13 +53,14 @@ Notizen und die Wahl als Standard bleiben erhalten. Auch nach einem Wechsel auf 
 
 Jeder offene Tab ist ein Ordnerreiter oben, in der Farbe seines Ordners. Neue Tabs gibt es mit Mittelklick auf einen
 Ordner oder Strg+T. Reiter lassen sich umsortieren, in ein anderes Fenster ziehen oder zu einem eigenen Fenster
-herausziehen; Mittelklick schließt sie. Darunter steht der Pfad: Klick auf einen Teil öffnet ihn, Klick auf den letzten
-zeigt die Ordneroptionen, Strg+L macht daraus ein Eingabefeld. Links liegt die Schiene mit Orten und Laufwerken (F9),
-rechts die Details (F4). Ordner sind aus Karton oder in der Farbe, die du ihnen gibst.
+herausziehen; Mittelklick schließt sie. Darunter steht der Pfad: Klick auf einen Teil öffnet ihn, Klick auf den
+letzten oder daneben macht daraus ein Eingabefeld (auch Strg+L). Der Pfeil dahinter zeigt die Ordneroptionen. Links
+liegt die Seitenleiste (F9) mit Angeheftetem, Ordnern, Laufwerken und Servern, wahlweise als Fächer oder Liste
+(Hauptmenü oder Einstellungen), rechts die Details (F4). Ordner sind aus Karton oder in der Farbe, die du ihnen gibst.
 
 ## Besonderheiten
 
-- **Wiedervorlage** (Rechtsklick): Die Datei liegt am gewählten Tag auf der Übersicht, mit Zähler in der Schiene.
+- **Wiedervorlage** (Rechtsklick): Die Datei liegt am gewählten Tag auf der Übersicht, mit Zähler in der Seitenleiste.
 - **Haltbarkeit** (Rechtsklick, nur Dateien): Ab dem gewählten Tag wandert die Datei von selbst in den **Papierkorb**, nie
   endgültig weg. Das passiert nur, während Fundus läuft. Liegt am selben Pfad inzwischen eine andere Datei, wird sie
   verschont. Speichert ein Programm die Datei durch Ersetzen, verfällt deshalb auch die Haltbarkeit.
@@ -91,7 +92,7 @@ Fundus hieß zuerst „Ablage“ und war in Python geschrieben. Diese Fassung li
 | `src/service.rs` | „Im Ordner anzeigen“ aus anderen Apps |
 | `src/chooser.rs` | Fenster zum Öffnen und Speichern in anderen Apps |
 | `src/window.rs`, `app.rs` | Fenster, Menüs, Aktionen, Vorgänge, Zwischenablage |
-| `src/tabstrip.rs`, `pathbar.rs`, `sidebar.rs`, `start.rs`, `details.rs`, `dialogs.rs`, `preview.rs` | Reiter der Tabs, Pfad, Schiene, Übersicht, Details, Dialoge, Schnellvorschau |
+| `src/tabstrip.rs`, `pathbar.rs`, `sidebar.rs`, `start.rs`, `details.rs`, `dialogs.rs`, `preview.rs` | Reiter der Tabs, Pfad, Seitenleiste, Übersicht, Details, Dialoge, Schnellvorschau |
 | `src/art.rs`, `canvas.rs`, `thumbs.rs`, `timeline.rs`, `style.css` | Aussehen und Vorschaubilder |
 | `src/ffi.rs` | Anbindung an GnomeDesktop und GnomeAutoar, für die es keine aktuellen Rust-Pakete gibt |
 

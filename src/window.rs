@@ -12,7 +12,7 @@ use crate::ops::{Job, Work, name_of, split_name};
 use crate::pathbar::PathBar;
 use crate::tabstrip::TabStrip;
 use crate::preview::show_preview;
-use crate::sidebar::{Jobs, Sidebar};
+use crate::sidebar::{self, Jobs, Sidebar};
 use crate::util::*;
 use adw::prelude::*;
 use gtk::{glib, pango};
@@ -51,8 +51,8 @@ const SHORTCUT_HELP: &[(&str, &[(&str, &str)])] = &[
     ("Ansicht", &[
         ("Suchen", "search"), ("Raster", "view::grid"), ("Liste", "view::list"), ("Größer", "zoom-in"),
         ("Kleiner", "zoom-out"), ("Normale Größe", "zoom-reset"), ("Versteckte Dateien", "show-hidden"),
-        ("Schiene mit Orten", "sidebar"), ("Details", "details"), ("Zeitstrahl", "timeline"),
-        ("Ordner als Lesezeichen", "bookmark"), ("Terminal hier öffnen", "terminal")]),
+        ("Seitenleiste", "sidebar"), ("Details", "details"), ("Zeitstrahl", "timeline"),
+        ("Ordner anheften oder lösen", "bookmark"), ("Terminal hier öffnen", "terminal")]),
 ];
 
 const DAYS: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
@@ -183,10 +183,14 @@ const ACTIONS: &[(&str, Act)] = &[
 ];
 
 /// Aktionen mit Zustand, der in den Einstellungen steht; dazu kommen „column-…“ je Spalte.
-const STATES: [&str; 6] = ["show-hidden", "folders-first", "descending", "timeline", "view", "sort"];
+const PIN: &str = "An die Seitenleiste anheften";
+pub const UNPIN: &str = "Von der Seitenleiste lösen";
+
+const STATES: [&str; 7] = ["drawers", "show-hidden", "folders-first", "descending", "timeline", "view", "sort"];
 
 fn read_state(name: &str) -> glib::Variant {
     pref(|p| match name {
+        "drawers" => p.drawers.to_variant(),
         "show-hidden" => p.show_hidden.to_variant(),
         "folders-first" => p.folders_first.to_variant(),
         "descending" => p.descending.to_variant(),
@@ -200,6 +204,7 @@ fn read_state(name: &str) -> glib::Variant {
 /// Setzt den Wert aus `choice` oder schaltet um.
 fn change_state(name: &str, choice: Option<String>) {
     set_pref(|p| match (name, choice) {
+        ("drawers", _) => p.drawers ^= true,
         ("show-hidden", _) => p.show_hidden ^= true,
         ("folders-first", _) => p.folders_first ^= true,
         ("descending", _) => p.descending ^= true,
@@ -297,6 +302,7 @@ fn main_menu() -> gio::Menu {
     menu(vec![
         vec![item("Neues Fenster", "new-window"), item("Neuer Tab", "new-tab")],
         vec![item("Rückgängig", "undo"), item("Wiederholen", "redo")],
+        vec![item("Seitenleiste mit Fächern", "drawers")],
         vec![item("Einstellungen", "preferences"), item("Tastenkürzel", "shortcuts"), item("Info zu Fundus", "about")],
     ])
 }
@@ -392,7 +398,7 @@ pub struct Window {
     pub toasts: adw::ToastOverlay,
     band: Canvas,
     pub summary: gtk::Label,
-    sort_label: gtk::Label,
+    sort: gtk::MenuButton,
     sidebar_button: gtk::ToggleButton,
     closed_tabs: RefCell<Vec<gio::File>>,
     /// Tab, dessen Kontextmenü offen ist
@@ -433,7 +439,7 @@ impl Window {
         let place = gtk::Box::builder().spacing(6).build();
         let buttons = gtk::Box::builder().spacing(6).halign(gtk::Align::End).build();
         let sidebar_button = gtk::ToggleButton::builder().icon_name("sidebar-show-symbolic")
-            .tooltip_text("Schiene (F9)").css_classes(["tool"]).visible(false).build();
+            .tooltip_text("Seitenleiste (F9)").css_classes(["tool"]).visible(false).build();
         let back = gtk::Button::builder().icon_name("go-previous-symbolic").action_name("win.back")
             .tooltip_text("Zurück").css_classes(["tool"]).build();
         let forward = gtk::Button::builder().icon_name("go-next-symbolic").action_name("win.forward")
@@ -447,8 +453,7 @@ impl Window {
         let new = gtk::MenuButton::builder().child(&new).tooltip_text("Ordner oder Dokument anlegen")
             .css_classes(["tool"]).build();
         new.set_create_popup_func(|button| button.set_menu_model(Some(&menu(vec![new_entries()]))));
-        let (time, time_label) = tool_content("document-open-recent-symbolic", "Zeitstrahl");
-        let time = gtk::ToggleButton::builder().child(&time).tooltip_text("Zeitstrahl (Strg+J)")
+        let time = gtk::ToggleButton::builder().icon_name("document-open-recent-symbolic").tooltip_text("Zeitstrahl (Strg+J)")
             .action_name("win.timeline").css_classes(["tool"]).build();
         let views = gtk::Box::builder().css_classes(["views"]).build();
         for (icon, name, tip) in
@@ -457,8 +462,7 @@ impl Window {
             views.append(&gtk::ToggleButton::builder().icon_name(icon).tooltip_text(tip).action_name("win.view")
                 .action_target(&name.to_variant()).css_classes(["tool"]).build());
         }
-        let (sort, sort_label) = tool_content("view-sort-ascending-symbolic", "Name");
-        let sort = gtk::MenuButton::builder().child(&sort).tooltip_text("Ansicht und Sortierung")
+        let sort = gtk::MenuButton::builder().icon_name("view-sort-ascending-symbolic")
             .menu_model(&view_menu()).css_classes(["tool"]).build();
         let details_button = gtk::ToggleButton::builder().icon_name("sidebar-show-right-symbolic")
             .tooltip_text("Details (F4)").css_classes(["tool"]).build();
@@ -494,21 +498,23 @@ impl Window {
         main.add_top_bar(&gtk::WindowHandle::builder().child(&top).build());
         let sidebar = Sidebar::new(&main_menu());
         let outer = adw::OverlaySplitView::builder().css_classes(["frame-dark"]).content(&main)
-            .sidebar(&sidebar.widget).min_sidebar_width(92.0).max_sidebar_width(92.0).show_sidebar(show_sidebar).build();
+            .sidebar(&sidebar.widget).min_sidebar_width(sidebar::WIDTH).max_sidebar_width(sidebar::WIDTH)
+            .show_sidebar(show_sidebar).build();
         outer.bind_property("show-sidebar", &sidebar_button, "active").sync_create().bidirectional().build();
         inner.bind_property("show-sidebar", &details_button, "active").sync_create().bidirectional().build();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&outer));
         widget.set_content(Some(&toasts));
 
-        for width in [860, 620] {
+        // Nicht mehr Stufen: Beim Wechsel, etwa durch Maximieren, verliert die Dateiansicht den Tastaturfokus
+        for width in [980, 740] {
             let condition = adw::BreakpointCondition::parse(&format!("max-width: {width}sp")).expect("feste Bedingung");
             let point = adw::Breakpoint::new(condition);
             point.add_setter(&inner, "collapsed", Some(&true.to_value()));
-            for label in [&find_label, &new_label, &time_label, &sort_label] {
+            for label in [&find_label, &new_label] {
                 point.add_setter(label, "visible", Some(&false.to_value()));
             }
-            if width == 620 {
+            if width == 740 {
                 point.add_setter(&outer, "collapsed", Some(&true.to_value()));
                 point.add_setter(&summary, "visible", Some(&false.to_value()));
                 point.add_setter(&forward, "visible", Some(&false.to_value()));
@@ -522,7 +528,7 @@ impl Window {
         }
 
         let this = Rc::new(Self {
-            widget, tabs, pathbar, strip, sidebar, jobs, details, inner, outer, toasts, band, summary, sort_label,
+            widget, tabs, pathbar, strip, sidebar, jobs, details, inner, outer, toasts, band, summary, sort,
             sidebar_button, closed_tabs: RefCell::default(), menu_page: RefCell::default(), chooser,
         });
         app().windows.borrow_mut().push(this.clone());
@@ -617,7 +623,8 @@ impl Window {
             }
         }
         let sort = pref(|p| SORTS.iter().find(|(key, _)| *key == p.sort).unwrap_or(&SORTS[0]).1);
-        self.sort_label.set_text(sort);
+        self.sort.set_tooltip_text(Some(&format!("Ansicht und Sortierung: {sort}")));
+        self.sidebar.apply_prefs();
     }
 
     /// Schaltet Aktionen passend zu Auswahl, Ordner und Verlauf frei.
@@ -801,7 +808,7 @@ impl Window {
             vec![script_menu()],
             vec![
                 item("Terminal hier öffnen", "terminal"),
-                item(if marked { "Lesezeichen entfernen" } else { "Als Lesezeichen merken" }, "bookmark"),
+                item_if(!always_shown(&browser.here()), if marked { UNPIN } else { PIN }, "bookmark"),
                 item("Pfad eingeben", "edit-path"),
                 item("Neu laden", "reload"),
             ],
@@ -823,7 +830,8 @@ impl Window {
         let (native, paths) =
             (infos.iter().all(|i| real_file(i).is_native()), infos.iter().all(|i| real_file(i).path().is_some()));
         let elsewhere = browser.searching.get() || browser.at("recent");
-        let new_bookmark = one && folders && !app().bookmarks.contains(&real_file(&infos[0]));
+        let new_bookmark = one && folders && !always_shown(&real_file(&infos[0]))
+            && !app().bookmarks.contains(&real_file(&infos[0]));
         let colors = menu(vec![COLORS.iter().map(|(key, label, _)| item(label, &format!("color::{key}"))).collect()]);
         let due = day_menu("due", &[("Morgen", 1), ("In einer Woche", 7), ("In einem Monat", 30)], "Keine");
         let expire = day_menu("expire", &[("1 Tag", 1), ("1 Woche", 7), ("30 Tage", 30)], "Unbegrenzt");
@@ -865,7 +873,7 @@ impl Window {
                 item("Komprimieren …", "compress"),
             ],
             vec![item_if(one && native && for_steam(&infos[0]), "Zu Steam hinzufügen", "add-to-steam"), script_menu()],
-            vec![item_if(new_bookmark, "Als Lesezeichen merken", "bookmark"), item("In den Papierkorb", "trash")],
+            vec![item_if(new_bookmark, PIN, "bookmark"), item("In den Papierkorb", "trash")],
             vec![item("Eigenschaften", "properties")],
         ])
     }
@@ -925,8 +933,8 @@ impl Window {
 
     pub fn connect_server(self: &Rc<Self>) {
         let question = Question {
-            heading: "Mit Server verbinden", label: "Verbinden", body: "Zum Beispiel smb://server/freigabe, \
-                sftp://name@server/ordner, davs://server/pfad, ftp://server", ..Default::default()
+            heading: "Server hinzufügen", label: "Verbinden", body: "Zum Beispiel smb://server/freigabe, \
+                sftp://name@server/ordner, davs://server/pfad, ftp://server. Der Server bleibt danach in der Seitenleiste.", ..Default::default()
         };
         let problem = |text: &str| {
             let complete = text.trim().split_once("://").is_some_and(|(scheme, rest)| !scheme.is_empty() && !rest.is_empty());
@@ -934,7 +942,14 @@ impl Window {
         };
         let done = glib::clone!(#[weak(rename_to = this)] self, move |text: Option<String>| {
             if let Some(text) = text {
-                this.go(&gio::File::for_uri(text.trim()));
+                let file = gio::File::for_uri(text.trim());
+                // eine Adresse mit Passwort darin nicht in die offen lesbare Lesezeichen-Datei schreiben
+                let login = text.split("://").nth(1).and_then(|rest| rest.split('/').next()?.rsplit_once('@'));
+                let secret = login.is_some_and(|(user, _)| user.contains(':'));
+                if !file.is_native() && special(&file).is_none() && !secret && !app().bookmarks.contains(&file) {
+                    app().bookmarks.add(&file);
+                }
+                this.go(&file);
             }
         });
         ask_text(self, question, problem, done);
@@ -1150,12 +1165,15 @@ impl Window {
         if special(&file).is_some() {
             return;
         }
+        if always_shown(&file) {
+            return self.toast(&format!("„{}“ steht schon in der Seitenleiste", location_name(&file)), false);
+        }
         if app().bookmarks.contains(&file) {
             app().bookmarks.remove(&file.uri());
-            self.toast("Lesezeichen entfernt", false);
+            self.toast("Von der Seitenleiste gelöst", false);
         } else {
             app().bookmarks.add(&file);
-            self.toast("Lesezeichen hinzugefügt", false);
+            self.toast("An die Seitenleiste angeheftet", false);
         }
     }
 

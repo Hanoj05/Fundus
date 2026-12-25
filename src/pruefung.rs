@@ -40,6 +40,7 @@ pub fn start() {
                 "dienst" => t.service().await,
                 "apps" => t.apps().await,
                 "netz" => t.network().await,
+                "schiene" => t.rail().await,
                 _ => panic!("unbekannter Ablauf {name}"),
             }
         };
@@ -124,7 +125,15 @@ async fn choosing(root: PathBuf) {
     let Some(t) = t else { return println!("FAIL kein Fenster") };
     let folders = ["Link", "Musik", "Projekte", "Rechnungen", "Urlaub"];
     let photos = ["Foto 1.jpg", "Foto 2.jpg", "Foto 3.jpg", "Foto 10.jpg"];
-    check("Filter zeigt nur Bilder und Ordner", t.all() == [&folders[..], &photos[..]].concat(), t.all());
+    let wanted = [&folders[..], &photos[..]].concat();
+    // unter Last sortiert GTK noch, wenn das Fenster schon steht
+    for _ in 0..30 {
+        if t.all() == wanted {
+            break;
+        }
+        wait(100).await;
+    }
+    check("Filter zeigt nur Bilder und Ordner", t.all() == wanted, t.all());
     check("ohne Auswahl kein Öffnen", !enabled(&t, "Öffnen"), ());
     t.select(&["Foto 1.jpg", "Foto 2.jpg"]).await;
     check("nur eine Datei erlaubt", !enabled(&t, "Öffnen"), ());
@@ -631,6 +640,20 @@ impl Test {
         p.key(&["Ctrl", "l"]);
         wait(400).await;
         let entry = &self.w.pathbar.entry;
+        p.key(&["Escape"]);
+        wait(400).await;
+        check("Esc schließt das Pfadfeld", !entry.is_mapped(), ());
+        self.go(&gio::File::for_path("/usr")).await; // kurzer Pfad, daneben ist Platz
+        let bar = self.w.pathbar.widget.compute_bounds(&self.w.widget).unwrap();
+        p.go(((bar.x() + bar.width() - 6.0) as f64, center(&self.w.pathbar.widget).1));
+        p.click();
+        wait(400).await;
+        check("Klick neben den Pfad öffnet das Feld", entry.is_mapped() && entry.text().starts_with('/'), entry.text());
+        p.key(&["Escape"]);
+        wait(400).await;
+        self.go(&self.file("")).await;
+        self.click_on(&self.tipped("Pfad ändern")).await;
+        check("Klick auf den offenen Ordner öffnet das Feld", entry.is_mapped(), ());
         entry.set_text(&self.path("Proj").to_string_lossy());
         entry.set_position(-1);
         p.key(&["Tab"]);
@@ -767,6 +790,7 @@ impl Test {
         self.act_with("color", "orange").await;
         self.select(&["Urlaub"]).await;
         self.act("note").await;
+        wait(400).await;
         picture(&self.w.widget, "notiz-dialog");
         self.pointer.text("Fotos");
         wait(300).await;
@@ -927,9 +951,9 @@ impl Test {
         self.go(&self.file("Urlaub")).await;
         let places = || find_all(self.w.sidebar.widget.upcast_ref(), &|w| w.tooltip_text().is_some_and(|t| t.starts_with("Urlaub"))).len();
         self.act("bookmark").await;
-        check("Lesezeichen entfernt", places() == 0, places());
+        check("Gelöst", places() == 0, places());
         self.act("bookmark").await;
-        check("Lesezeichen da", places() == 1, places());
+        check("Angeheftet", places() == 1, places());
 
         app().new_window(&[start_page()]);
         wait(1000).await;
@@ -1130,6 +1154,67 @@ impl Test {
         self.press("Löschen").await;
         wait(900).await;
         check("wieder leer", self.all().is_empty(), self.all());
+    }
+
+    async fn rail(&self) {
+        self.maximize().await;
+        wait(800).await;
+        picture(&self.w.pathbar.widget, "pfad");
+        let titles = || self.with_class("rail-title").iter()
+            .map(|w| w.downcast_ref::<gtk::Label>().unwrap().text().to_string()).collect::<Vec<_>>();
+        let fits = || {
+            let scroller = self.tipped("Übersicht\n").ancestor(gtk::ScrolledWindow::static_type());
+            let space = scroller.and_downcast::<gtk::ScrolledWindow>().unwrap().vadjustment();
+            check("Schiene passt ohne Scrollen", space.upper() <= space.page_size(), (space.upper(), space.page_size()));
+        };
+        let icons = || (center(&self.tipped("Übersicht\n")), center(&self.tipped("Zuletzt\n")));
+        app().bookmarks.add(&gio::File::for_uri("smb://server.invalid/ablage"));
+        wait(700).await;
+        check("Fächer: feste Orte nebeneinander", icons().0.1 == icons().1.1, icons());
+        let bars = find_all(self.w.sidebar.widget.upcast_ref(), &|w| w.is::<gtk::LevelBar>() && w.is_mapped()).len();
+        check("Fächer: Füllstand", bars > 0, bars);
+        fits();
+        picture(&self.w.widget, "schiene-faecher");
+        light(true);
+        wait(600).await;
+        picture(&self.w.widget, "schiene-faecher-hell");
+        self.act("drawers").await;
+        wait(600).await;
+        check("Liste: feste Orte untereinander", icons().0.1 < icons().1.1, icons());
+        fits();
+        picture(&self.w.widget, "schiene-liste-hell");
+        light(false);
+        wait(600).await;
+        picture(&self.w.widget, "schiene-liste");
+        let title = self.with_class("rail-title").into_iter().find(|w| w.downcast_ref::<gtk::Label>().unwrap().text() == "Server");
+        let (title, server) = (title.map(|t| center(&t).1), center(&self.tipped("ablage\n")).1);
+        check("Server steht unter „Server“", title.is_some_and(|t| t < server), (title, server));
+        app().bookmarks.load().iter().for_each(|(uri, _)| app().bookmarks.remove(uri));
+        wait(700).await;
+        check("ohne Angeheftetes kein Reiter", !titles().contains(&"Angeheftet".into()), titles());
+        self.act("drawers").await;
+        app().bookmarks.add(&self.file("Rechnungen"));
+        wait(700).await;
+        check("Angeheftet hat einen Reiter", titles().first().is_some_and(|t| t == "Angeheftet"), titles());
+        picture(&self.w.widget, "schiene-angeheftet");
+        self.click_on(&self.tipped("Übersicht\n")).await;
+        self.w.widget.unmaximize();
+        wait(800).await;
+        self.w.widget.set_default_size(1000, 460);
+        wait(1000).await;
+        picture(&self.w.widget, "schiene-niedrig");
+        for (address, kept) in [("smb://name:geheim@server.invalid/x", false), ("smb://name@server.invalid/neu", true)] {
+            self.act("connect-server").await;
+            let dialog = self.dialog().unwrap();
+            let field = find_all(dialog.upcast_ref(), &|w| w.is::<gtk::Text>()).pop().and_downcast::<gtk::Text>();
+            field.unwrap().set_text(address);
+            wait(400).await;
+            self.press("Verbinden").await;
+            wait(900).await;
+            let saved: Vec<_> = app().bookmarks.load().into_iter().map(|(uri, _)| uri).filter(|u| u.starts_with("smb")).collect();
+            check(if kept { "Server wird gemerkt" } else { "Passwort wird nicht gespeichert" },
+                saved.len() == kept as usize && self.heading().is_empty(), (saved, self.heading()));
+        }
     }
 
     async fn narrow(&self) {

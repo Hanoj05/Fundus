@@ -636,6 +636,8 @@ pub fn show_preferences(parent: &Window) {
             ("Ordner vor Dateien", "", |p| &mut p.folders_first),
             ("Versteckte Dateien anzeigen", "Namen, die mit einem Punkt beginnen", |p| &mut p.show_hidden),
             ("Vorschaubilder anzeigen", "Für lokale Dateien; Bilder und Dokumente bis 100 MB", |p| &mut p.thumbnails),
+            ("Seitenleiste mit Fächern", "Mit Reitern und Füllstand der Laufwerke, sonst eine einfache Liste",
+                |p| &mut p.drawers),
         ]),
     ];
     let page = adw::PreferencesPage::new();

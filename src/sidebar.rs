@@ -1,4 +1,5 @@
-//! Schiene am linken Rand: Orte, Lesezeichen (gemeinsam mit GNOME Dateien), Geräte, Netzwerk.
+//! Seitenleiste: Orte, Angeheftetes (Lesezeichen, gemeinsam mit GNOME Dateien), Laufwerke, Server.
+//! Als Fächer mit Reitern oder als einfache Liste.
 //! Dazu die Karten laufender Vorgänge.
 
 use crate::app::{Running, app};
@@ -6,13 +7,15 @@ use crate::art::{self, rect};
 use crate::canvas::Canvas;
 use crate::dialogs::{Question, ask_text, not_empty};
 use crate::marks::write_atomic;
+use crate::start::space_bar;
 use crate::util::*;
-use crate::window::Window;
+use crate::window::{UNPIN, Window};
 use adw::prelude::*;
 use gtk::{gdk, glib, graphene, pango};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -77,24 +80,21 @@ impl Bookmarks {
     }
 }
 
-/// Kleiner Ordner in seiner Farbe oder, für alles andere, eine Kachel mit Symbol.
+/// Kleiner Ordner in seiner Farbe oder, für alles andere, ein schlichtes Symbol.
 fn rail_icon(icon: &str, folder: Option<gdk::RGBA>) -> Canvas {
-    let (canvas, icon) = (Canvas::new(46, 36), icon.to_string());
+    let (canvas, icon) = (Canvas::new(24, 20), icon.to_string());
     canvas.set_halign(gtk::Align::Center);
     canvas.set_draw(move |canvas, snapshot| {
         if let Some(color) = folder {
-            let glyph = (icon != "folder-symbolic").then_some(icon.as_str());
-            let folder = art::Folder { color, textures: &[], filled: false, glyph };
-            return art::draw_folder(canvas, snapshot, rect(1.0, 1.0, 44.0, 34.0), &folder);
+            let folder = art::Folder { color, textures: &[], filled: false, glyph: None };
+            return art::draw_folder(canvas, snapshot, rect(0.0, 0.5, 24.0, 19.0), &folder);
         }
         let icon = if icon == "user-trash-symbolic" && app().trash_full.get() {
             "user-trash-full-symbolic"
         } else {
             &icon
         };
-        let color = canvas.color();
-        art::fill_rounded(snapshot, rect(5.0, 0.0, 36.0, 36.0), 11.0, &color.with_alpha(0.12));
-        art::draw_glyph(canvas, snapshot, icon, 18.0, 14.0, 9.0, &color);
+        art::draw_glyph(canvas, snapshot, icon, 18.0, 3.0, 1.0, &canvas.color());
     });
     canvas
 }
@@ -114,6 +114,10 @@ struct Place {
     target: Target,
     icon: Canvas,
     overlay: gtk::Overlay,
+    content: gtk::Box,
+    /// Füllstand, bleibt leer, wo keiner gemessen wird
+    bar: gtk::LevelBar,
+    measured: Cell<bool>,
 }
 
 impl Place {
@@ -122,14 +126,25 @@ impl Place {
             art::color_of(&art::folder_color(file).unwrap_or_else(|| art::role_color(icon).into()))
         });
         let icon = rail_icon(icon, color);
-        let overlay = gtk::Overlay::builder().child(&icon).build();
-        let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).build();
+        let overlay = gtk::Overlay::builder().child(&icon).valign(gtk::Align::Center).build();
+        let content = gtk::Box::builder().spacing(10).build();
         content.append(&overlay);
-        content.append(&gtk::Label::builder().label(title).ellipsize(pango::EllipsizeMode::End).max_width_chars(1)
-            .hexpand(true).build());
         let tip = target.file.as_ref().map_or(title.into(), |f| format!("{title}\n{}", f.parse_name()));
         let button = gtk::Button::builder().child(&content).css_classes(["flat", "place"]).tooltip_text(tip).build();
-        Rc::new(Self { button, title: title.into(), target, icon, overlay })
+        Rc::new(Self { button, title: title.into(), target, icon, overlay, content, bar: space_bar(1, 1), measured: Cell::default() })
+    }
+
+    /// Name neben dem Symbol, dahinter `tail`.
+    fn add_name(&self, tail: Option<gtk::Widget>) {
+        let text = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).hexpand(true)
+            .valign(gtk::Align::Center).build();
+        text.append(&gtk::Label::builder().label(&self.title).xalign(0.0).ellipsize(pango::EllipsizeMode::End).build());
+        self.bar.set_visible(false);
+        text.append(&self.bar);
+        self.content.append(&text);
+        if let Some(tail) = tail {
+            self.content.append(&tail);
+        }
     }
 
     fn at(title: &str, icon: &str, file: gio::File) -> Rc<Self> {
@@ -142,11 +157,19 @@ fn symbolic(icon: gio::Icon) -> String {
     names.iter().find(|n| n.ends_with("-symbolic")).map_or("drive-harddisk-symbolic".into(), |n| n.to_string())
 }
 
+/// Handys und Kameras sind auch nicht lokal, gehören aber zu den Laufwerken.
+fn is_server(file: &gio::File) -> bool {
+    !file.is_native() && !["mtp", "gphoto2", "afc"].iter().any(|scheme| file.has_uri_scheme(scheme))
+}
+
+pub const WIDTH: f64 = 226.0;
+
 pub struct Sidebar {
     pub widget: adw::Bin,
     rail: gtk::Box,
     places: RefCell<Vec<Rc<Place>>>,
     badge: gtk::Label,
+    drawers: Cell<bool>,
     popover: gtk::PopoverMenu,
     /// Eintrag, dessen Kontextmenü offen ist
     chosen: RefCell<Option<Rc<Place>>>,
@@ -159,21 +182,29 @@ impl Sidebar {
         popover.set_has_arrow(false);
         popover.set_halign(gtk::Align::Start);
         let menu = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(main_menu).primary(true)
-            .tooltip_text("Hauptmenü").direction(gtk::ArrowType::Right).halign(gtk::Align::Center)
-            .css_classes(["flat", "circular"]).margin_top(6).margin_bottom(10).build();
+            .tooltip_text("Hauptmenü").direction(gtk::ArrowType::Right)
+            .css_classes(["flat", "circular"]).build();
+        let label = gtk::Box::builder().spacing(10).build();
+        label.append(&gtk::Image::from_icon_name("list-add-symbolic"));
+        label.append(&gtk::Label::builder().label("Server hinzufügen").ellipsize(pango::EllipsizeMode::End).build());
+        let connect = gtk::Button::builder().child(&label).action_name("win.connect-server").hexpand(true)
+            .css_classes(["flat", "place"]).build();
+        let bottom = gtk::Box::builder().spacing(4).css_classes(["rail-bottom"]).build();
+        bottom.append(&connect);
+        bottom.append(&menu);
         let scroller = gtk::ScrolledWindow::builder().child(&rail).hscrollbar_policy(gtk::PolicyType::Never)
-            .vscrollbar_policy(gtk::PolicyType::External).build();
+            .vscrollbar_policy(gtk::PolicyType::External).css_classes(["rail-scroll"]).build();
         let view = adw::ToolbarView::builder().content(&scroller).build();
         let controls = gtk::WindowControls::builder().side(gtk::PackType::Start).height_request(8).build();
         view.add_top_bar(&gtk::WindowHandle::builder().child(&controls).build());
-        view.add_bottom_bar(&menu);
+        view.add_bottom_bar(&bottom);
         let widget = adw::Bin::builder().child(&view).build();
         popover.set_parent(&widget);
         let badge = gtk::Label::builder().css_classes(["due-count", "numeric"]).halign(gtk::Align::End)
             .valign(gtk::Align::Start).tooltip_text("Heute zur Wiedervorlage").visible(false).build();
 
         let this = Rc::new(Self {
-            widget, rail, places: RefCell::default(), badge, popover, chosen: RefCell::default(),
+            widget, rail, places: RefCell::default(), badge, drawers: Cell::default(), popover, chosen: RefCell::default(),
         });
         let actions = gio::SimpleActionGroup::new();
         for name in ["open", "open-tab", "open-window", "rename", "remove", "unmount", "properties"] {
@@ -200,7 +231,14 @@ impl Sidebar {
 
     // ---- Inhalt
 
+    pub fn apply_prefs(self: &Rc<Self>) {
+        if self.drawers.get() != pref(|p| p.drawers) {
+            self.rebuild();
+        }
+    }
+
     pub fn rebuild(self: &Rc<Self>) {
+        self.drawers.set(pref(|p| p.drawers));
         self.places.borrow_mut().clear();
         while let Some(child) = self.rail.first_child() {
             self.rail.remove(&child);
@@ -210,76 +248,154 @@ impl Sidebar {
             self.badge.unparent();
         }
         overview.overlay.add_overlay(&self.badge);
-        self.add_section(vec![
+        let fixed = vec![
             overview,
             Place::at("Zuletzt", "document-open-recent-symbolic", gio::File::for_uri("recent:///")),
             Place::at("Persönlich", "user-home-symbolic", home()),
             Place::at("Papierkorb", "user-trash-symbolic", trash()),
-        ]);
+        ];
+        let mut known: HashSet<_> = fixed.iter().flat_map(|p| &p.target.file).map(|f| f.uri()).collect();
+        if self.drawers.get() {
+            let row = gtk::Box::builder().homogeneous(true).build();
+            for place in fixed {
+                place.icon.set_hexpand(true);
+                row.append(&place.button);
+                self.wire(place);
+            }
+            self.rail.append(&row);
+        } else {
+            for place in fixed {
+                place.add_name(None);
+                self.rail.append(&place.button);
+                self.wire(place);
+            }
+        }
 
         let folder = |file: gio::File, bookmark| Target { file: Some(file), bookmark, folder: true, ..Default::default() };
-        let mut known: HashSet<_> = self.places.borrow().iter().flat_map(|p| &p.target.file).map(|f| f.uri()).collect();
-        let mut folders = vec![];
+        let drives: Vec<_> = fstab_dirs(&std::fs::read_to_string("/etc/fstab").unwrap_or_default()).into_iter()
+            .filter_map(|dir| dir.canonicalize().ok()).collect();
+        let system = Target { file: Some(gio::File::for_path("/")), ..Default::default() };
+        let mut devices = vec![self.device("System", "drive-harddisk-system-symbolic", system)];
+        let (mut pinned, mut folders, mut servers) = (vec![], vec![], vec![]);
         for (dir, title, icon) in XDG {
             let Some(path) = xdg_path(dir).filter(|p| p.is_dir()) else { continue };
             let file = gio::File::for_path(path);
             known.insert(file.uri());
-            folders.push(Place::new(title, icon, folder(file, false)));
+            folders.push(self.folder(title, icon, folder(file, false)));
         }
         for (uri, name) in app().bookmarks.load() {
             if known.contains(uri.as_str()) {
                 continue;
             }
             let file = gio::File::for_uri(&uri);
-            let icon = if file.is_native() { "folder-symbolic" } else { "folder-remote-symbolic" };
             let title = if name.is_empty() { location_name(&file) } else { name };
-            folders.push(Place::new(&title, icon, folder(file, true)));
-        }
-        self.add_section(folders);
-
-        let mut devices = vec![Place::at("System", "drive-harddisk-system-symbolic", gio::File::for_path("/"))];
-        for mount in volumes().mounts().into_iter().filter(|m| !m.is_shadowed()) {
-            let target = Target { file: Some(mount.root()), mount: Some(mount.clone()), ..Default::default() };
-            let place = Place::new(&mount.name(), &symbolic(mount.symbolic_icon()), target);
-            if mount.can_eject() || mount.can_unmount() {
-                let button = gtk::Button::builder().icon_name("media-eject-symbolic").tooltip_text("Auswerfen")
-                    .valign(gtk::Align::End).halign(gtk::Align::End).css_classes(["circular", "eject"]).build();
-                button.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.unmount(&mount)));
-                place.overlay.add_overlay(&button);
+            let drive = file.path().and_then(|p| p.canonicalize().ok()).is_some_and(|p| drives.contains(&p));
+            let mount = mount_at(&file);
+            if file.is_native() && !drive && mount.is_none() {
+                pinned.push(self.folder(&title, "folder-symbolic", folder(file, true)));
+                continue;
             }
-            devices.push(place);
+            let icon = if file.is_native() { "drive-harddisk-symbolic" } else { "folder-remote-symbolic" };
+            let section = if is_server(&file) { &mut servers } else { &mut devices };
+            section.push(self.device(&title, icon, Target { file: Some(file), mount, bookmark: true, ..Default::default() }));
+        }
+
+        for mount in volumes().mounts().into_iter().filter(|m| !m.is_shadowed()) {
+            // als Lesezeichen steht es schon da
+            if devices.iter().chain(&servers).any(|d| d.target.file.as_ref().is_some_and(|f| f.equal(&mount.root()))) {
+                continue;
+            }
+            let target = Target { file: Some(mount.root()), mount: Some(mount.clone()), ..Default::default() };
+            let section = if is_server(&mount.root()) { &mut servers } else { &mut devices };
+            section.push(self.device(&mount.name(), &symbolic(mount.symbolic_icon()), target));
         }
         for volume in volumes().volumes().into_iter().filter(|v| v.get_mount().is_none() && v.can_mount()) {
             let icon = symbolic(volume.symbolic_icon());
-            devices.push(Place::new(&volume.name(), &icon, Target { volume: Some(volume.clone()), ..Default::default() }));
+            devices.push(self.device(&volume.name(), &icon, Target { volume: Some(volume), ..Default::default() }));
         }
-        self.add_section(devices);
-        self.add_section(vec![
-            Place::at("Netzwerk", "network-workgroup-symbolic", gio::File::for_uri("network:///")),
-            Place::new("Verbinden", "network-server-symbolic", Target::default()),
-        ]);
+        let network = Target { file: Some(gio::File::for_uri("network:///")), ..Default::default() };
+        servers.push(self.folder("Netzwerk", "network-workgroup-symbolic", network));
+        self.add_section("Angeheftet", pinned);
+        self.add_section("Ordner", folders);
+        self.add_section("Laufwerke", devices);
+        self.add_section("Server", servers);
         self.update_due();
         self.sync();
     }
 
-    fn add_section(self: &Rc<Self>, places: Vec<Rc<Place>>) {
-        if self.rail.first_child().is_some() && !places.is_empty() {
-            self.rail.append(&gtk::Separator::builder().css_classes(["rail-line"]).build());
+    fn folder(&self, title: &str, icon: &str, target: Target) -> Rc<Place> {
+        let place = Place::new(title, icon, target);
+        place.add_name(None);
+        place
+    }
+
+    /// Laufwerk oder Server, wenn eingehängt mit Knopf zum Auswerfen.
+    fn device(self: &Rc<Self>, title: &str, icon: &str, target: Target) -> Rc<Place> {
+        let path = target.file.as_ref().filter(|f| f.is_native()).and_then(|f| f.path());
+        // hängt das Laufwerk nicht, gehört der leere Ordner zum Laufwerk darüber
+        let missing = path.as_ref().is_some_and(|p| p.parent().is_some_and(|above| {
+            let device = |p: &Path| p.metadata().map(|m| m.dev()).ok();
+            device(p) == device(&above.canonicalize().unwrap_or_default())
+        }));
+        let mount = target.mount.clone().filter(|m| m.can_eject() || m.can_unmount());
+        // namenlose Laufwerke heißen „429 GB Volume“
+        let place = Place::new(title.strip_suffix(" Volume").unwrap_or(title), icon, target);
+        place.measured.set(self.drawers.get() && path.is_some() && !missing);
+        place.add_name(if let Some(mount) = mount {
+            let button = gtk::Button::builder().icon_name("media-eject-symbolic").tooltip_text("Auswerfen")
+                .valign(gtk::Align::Center).css_classes(["flat", "circular", "eject"]).build();
+            button.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.unmount(&mount)));
+            Some(button.upcast())
+        } else {
+            missing.then(|| gtk::Label::builder().label("nicht da").css_classes(["dim-label", "caption"]).build().upcast())
+        });
+        place
+    }
+
+    fn add_section(self: &Rc<Self>, title: &str, places: Vec<Rc<Place>>) {
+        if places.is_empty() {
+            return;
         }
+        let drawers = self.drawers.get();
+        let list = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+        set_class(&list, "drawer", drawers);
+        let title = gtk::Label::builder().label(title).halign(gtk::Align::Start).css_classes(["rail-title"]).build();
+        set_class(&title, "drawer-tab", drawers);
+        self.rail.append(&title);
+        self.rail.append(&list);
         for place in places {
-            place.button.connect_clicked(glib::clone!(
-                #[weak(rename_to = this)] self, #[weak] place, move |_| this.open(&place)));
-            let click = gtk::GestureClick::builder().button(0).build();
-            click.connect_pressed(glib::clone!(
-                #[weak(rename_to = this)] self, #[weak] place,
-                move |gesture, _, x, y| this.on_pressed(gesture, x, y, &place)));
-            place.button.add_controller(click);
-            if let Some(file) = &place.target.file {
-                app().add_drop_target(&place.button, file);
-            }
-            self.rail.append(&place.button);
-            self.places.borrow_mut().push(place);
+            list.append(&place.button);
+            self.wire(place);
         }
+    }
+
+    fn wire(self: &Rc<Self>, place: Rc<Place>) {
+        place.button.connect_clicked(glib::clone!(
+            #[weak(rename_to = this)] self, #[weak] place, move |_| this.open(&place)));
+        let click = gtk::GestureClick::builder().button(0).build();
+        click.connect_pressed(glib::clone!(
+            #[weak(rename_to = this)] self, #[weak] place,
+            move |gesture, _, x, y| this.on_pressed(gesture, x, y, &place)));
+        place.button.add_controller(click);
+        if let Some(file) = &place.target.file {
+            app().add_drop_target(&place.button, file);
+        }
+        self.places.borrow_mut().push(place);
+    }
+
+    /// Misst im Hintergrund, wie voll die Laufwerke sind.
+    fn update_space(&self) {
+        let places: Vec<_> = self.places.borrow().iter().filter(|p| p.measured.get()).cloned().collect();
+        // „/“ ist hier ein unveränderliches Abbild und immer voll, gemeint ist die Platte mit den eigenen Dateien
+        let files: Vec<_> = places.iter().flat_map(|p| p.target.file.clone())
+            .map(|f| if f.parent().is_none() { home() } else { f }).collect();
+        background(move || files.iter().map(space).collect::<Vec<_>>(), move |spaces| {
+            for (place, (size, free)) in places.iter().zip(spaces).filter_map(|(p, s)| Some((p, s?))) {
+                place.bar.set_value(1.0 - free as f64 / size as f64);
+                place.bar.set_visible(true);
+                place.bar.set_tooltip_text(Some(&format!("{} frei von {}", fmt_size(free), fmt_size(size))));
+            }
+        });
     }
 
     pub fn update_due(&self) {
@@ -290,6 +406,7 @@ impl Sidebar {
 
     /// Hebt den Eintrag hervor, der zum offenen Ordner gehört.
     pub fn sync(&self) {
+        self.update_space();
         let here = self.window().and_then(|w| w.browser()).map(|b| b.here());
         for place in self.places.borrow().iter() {
             let current = matches!((&here, &place.target.file), (Some(here), Some(file)) if file.equal(here));
@@ -311,8 +428,6 @@ impl Sidebar {
         } else if let Some(file) = &place.target.file {
             window.go(file);
             window.close_overlay_sidebar();
-        } else {
-            window.connect_server();
         }
     }
 
@@ -339,14 +454,13 @@ impl Sidebar {
     }
 
     fn on_pressed(&self, gesture: &gtk::GestureClick, x: f64, y: f64, place: &Rc<Place>) {
-        let known = place.target.file.is_some() || place.target.volume.is_some();
         match (gesture.current_button(), &place.target.file) {
             (gdk::BUTTON_MIDDLE, Some(file)) => {
                 if let Some(window) = self.window() {
                     window.add_tab(file, false);
                 }
             }
-            (gdk::BUTTON_SECONDARY, _) if known => {
+            (gdk::BUTTON_SECONDARY, _) => {
                 self.chosen.replace(Some(place.clone()));
                 self.popover.set_menu_model(Some(&place_menu(place)));
                 let point = place.button.compute_point(&self.widget, &graphene::Point::new(x as f32, y as f32))
@@ -371,7 +485,7 @@ impl Sidebar {
             "remove" => app().bookmarks.remove(&file.uri()),
             "rename" => {
                 let question = Question {
-                    heading: "Lesezeichen umbenennen", value: &place.title, label: "Umbenennen", ..Default::default()
+                    heading: "Eintrag umbenennen", value: &place.title, label: "Umbenennen", ..Default::default()
                 };
                 ask_text(&window, question, not_empty,
                     move |text| if let Some(text) = text { app().bookmarks.rename(&file.uri(), &text) });
@@ -397,7 +511,7 @@ fn place_menu(place: &Place) -> gio::Menu {
     ]));
     menu.append_section(None, &section(&[
         (target.bookmark, "Umbenennen …", "place.rename"),
-        (target.bookmark, "Lesezeichen entfernen", "place.remove"),
+        (target.bookmark, UNPIN, "place.remove"),
         (file.is_some_and(|f| f.has_uri_scheme("trash")), "Papierkorb leeren …", "win.empty-trash"),
         (target.mount.is_some(), "Auswerfen", "place.unmount"),
     ]));

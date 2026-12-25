@@ -1,7 +1,8 @@
 #!/bin/bash
 # Oberflächentest: ./pruefen.sh [Ablauf …], ohne Angabe alle zugleich.
 # Jeder Ablauf bekommt eine eigene unsichtbare GNOME-Sitzung samt Einstellungen, Papierkorb und Beispieldateien;
-# die eigenen Dateien und Einstellungen bleiben unberührt. Bilder landen in target/bilder.
+# die eigenen Dateien und Einstellungen bleiben unberührt. Gerechnet wird ohne Grafikkarte, sonst scheitern die Tests,
+# wenn ein Spiel oder Unreal sie auslastet. Bilder landen in target/bilder.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 ./bauen.sh build --features pruefung
@@ -21,7 +22,8 @@ pruefe() {
     printf "file://$basis/w/%s\n" Urlaub Projekte Rechnungen Musik > "$basis/config/gtk-3.0/bookmarks"
     env -u DISPLAY -u WAYLAND_DISPLAY XDG_CONFIG_HOME="$basis/config" XDG_DATA_HOME="$basis/data" \
         XDG_CACHE_HOME="$basis/cache" XDG_RUNTIME_DIR="$lauf" GTK_A11Y=none GVFS_DISABLE_FUSE=1 \
-        FUNDUS_PRUEFUNG="$1" FUNDUS_BILDER="$bilder" G_DEBUG="${G_DEBUG:-}" \
+        LIBGL_ALWAYS_SOFTWARE=1 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+        GSK_RENDERER=cairo FUNDUS_PRUEFUNG="$1" FUNDUS_BILDER="$bilder" G_DEBUG="${G_DEBUG:-}" \
         timeout 70 dbus-run-session -- mutter --headless --no-x11 --wayland-display fundus-0 \
         --virtual-monitor 1400x900 -- bash -c \
         'WAYLAND_DISPLAY=fundus-0 GDK_BACKEND=wayland "$0" "$@"; kill $PPID' \
@@ -31,7 +33,7 @@ pruefe() {
     echo "== $1"; grep -E '^(OK|FAIL|FERTIG|     )|panicked|CRITICAL|Gtk-WARNING|Adwaita-WARNING' "$bilder/$1.log"
 }
 
-[[ $# -gt 0 ]] || set -- maus tasten dialoge besonderes modell rest schmal zeit reiter dienst apps auswahl
+[[ $# -gt 0 ]] || set -- maus tasten dialoge besonderes modell rest schmal zeit reiter dienst apps auswahl schiene
 for ablauf; do pruefe "$ablauf" & done
 wait
 cd "$bilder"
