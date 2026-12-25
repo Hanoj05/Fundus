@@ -1,4 +1,5 @@
-//! Pfad des offenen Ordners, jeder Teil ein Knopf; Strg+L macht daraus ein Eingabefeld.
+//! Pfad des offenen Ordners, jeder Teil ein Knopf. Ein Klick auf den offenen Ordner oder daneben
+//! macht daraus ein Eingabefeld, ebenso Strg+L.
 
 use crate::app::app;
 use crate::util::*;
@@ -65,7 +66,6 @@ fn crumb(label: &str, icon: Option<&str>, current: bool) -> gtk::Button {
         .build());
     let button = gtk::Button::builder().child(&content).css_classes(["crumb"]).build();
     if current {
-        content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
         button.add_css_class("current");
     }
     button
@@ -106,6 +106,16 @@ impl PathBar {
             widget, location: RefCell::new(start_page()), crumbs, scroller, entry,
             popover,
         });
+        let click = gtk::GestureClick::new();
+        click.connect_released(glib::clone!(#[weak] this, move |_, _, x, y| {
+            let on_button = this.scroller.pick(x, y, gtk::PickFlags::DEFAULT)
+                .is_some_and(|w| w.is::<gtk::Button>() || w.ancestor(gtk::Button::static_type()).is_some());
+            if !on_button {
+                this.edit();
+            }
+        }));
+        this.scroller.add_controller(click);
+        this.scroller.set_cursor_from_name(Some("text"));
         this.entry.connect_activate(glib::clone!(#[weak] this, move |_| this.on_activate()));
         let keys = gtk::EventControllerKey::builder().propagation_phase(gtk::PropagationPhase::Capture).build();
         keys.connect_key_pressed(glib::clone!(
@@ -139,8 +149,8 @@ impl PathBar {
             }
             let tab = crumb(&location_name(step), (i == 0).then(|| root_icon(step)), behind == 0);
             if behind == 0 {
-                tab.set_tooltip_text(Some("Ordneroptionen"));
-                tab.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |tab| this.show_menu(tab)));
+                tab.set_tooltip_text(Some("Pfad ändern (Strg+L)"));
+                tab.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.edit()));
             } else {
                 tab.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, #[strong] step, move |_| {
                     if let Some(window) = this.window() {
@@ -157,8 +167,14 @@ impl PathBar {
                 tab.add_controller(middle);
                 app().add_drop_target(&tab, step);
             }
+            tab.set_cursor_from_name(Some("default"));
             self.crumbs.append(&tab);
         }
+        let options = gtk::Button::builder().icon_name("pan-down-symbolic").tooltip_text("Ordneroptionen")
+            .css_classes(["crumb-menu"]).build();
+        options.set_cursor_from_name(Some("default"));
+        options.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |button| this.show_menu(button)));
+        self.crumbs.append(&options);
     }
 
     fn show_menu(&self, tab: &gtk::Button) {

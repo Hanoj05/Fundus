@@ -77,17 +77,28 @@ window.fundus {
 .tools .crumb { padding: 0 7px; background: none; font-weight: 600; opacity: 0.75; }
 .tools .crumb:hover { background: alpha(currentColor, 0.1); opacity: 1; }
 .tools .crumb.current { font-weight: 800; opacity: 1; }
+.tools .crumb-menu { min-width: 0; padding: 0 5px; background: none; opacity: 0.75; }
+.tools .crumb-menu:hover { background: alpha(currentColor, 0.1); opacity: 1; }
+/* sieht aus wie ein Feld, weil man hineinklicken und tippen kann */
+.pathbar > scrolledwindow { border-radius: 9px; background: alpha(currentColor, 0.06); }
+.pathbar > scrolledwindow:hover { background: alpha(currentColor, 0.09); }
 .crumb-line { -gtk-icon-size: 10px; opacity: 0.45; }
 
-/* Schiene */
-.rail { padding: 2px 6px 6px; }
-.place { padding: 6px 2px 5px; border-radius: 12px; font-weight: 500; }
-.place label { font-size: 0.85em; }
+/* Seitenleiste */
+.rail { padding: 2px 8px 8px; }
+.place { min-width: 0; min-height: 22px; padding: 5px 8px; border-radius: 9px; font-weight: 500; }
 .place.here { background: alpha(currentColor, 0.13); }
-.place.here label { font-weight: 800; }
+.place.here label { font-weight: 750; }
 .place:drop(active) { box-shadow: inset 0 0 0 2px var(--accent-bg-color); background: alpha(var(--accent-bg-color), 0.3); }
-.place .due-count { margin-right: -3px; margin-top: -3px; }
-.rail-line { margin: 7px 18px; opacity: 0.6; }
+.place levelbar block { min-height: 3px; }
+.rail-title { padding: 12px 8px 4px; font-size: 0.82em; font-weight: 650; color: alpha(currentColor, 0.65); }
+/* Fächer: der Reiter sitzt auf der Kante, wie bei den Ordnern */
+.rail-title.drawer-tab { margin-top: 10px; padding: 3px 12px; border-radius: 8px 8px 0 0; background: alpha(currentColor, 0.07); color: alpha(currentColor, 0.8); }
+.drawer { padding: 4px; border-radius: 0 11px 11px 11px; background: alpha(currentColor, 0.07); }
+.rail-bottom { padding: 6px 8px 8px; }
+/* weicher Rand, wo es noch weitergeht */
+.rail-scroll > undershoot.top { background: linear-gradient(to bottom, var(--frame-bg), transparent 32px); }
+.rail-scroll > undershoot.bottom { background: linear-gradient(to top, var(--frame-bg), transparent 32px); }
 
 /* Werkzeuge */
 .tools { padding: 9px 14px 7px; }
@@ -164,7 +175,8 @@ rubberband { border-radius: 6px; }
 .jobs { padding: 14px; }
 .job-card { min-width: 270px; padding: 9px 14px 13px; border-radius: 14px; background: var(--bar-bg); color: #ffffff; box-shadow: 0 3px 14px rgb(0 0 0 / 30%); }
 .job-card button { min-width: 24px; min-height: 24px; padding: 0; }
-.eject { min-width: 20px; min-height: 20px; padding: 0; margin: 0 -4px -4px 0; background: var(--bar-bg); color: #ffffff; -gtk-icon-size: 11px; }
+.eject { min-width: 22px; min-height: 22px; padding: 0; opacity: 0.6; -gtk-icon-size: 13px; }
+.eject:hover { opacity: 1; }
 
 .rounded-scroll { border-radius: 12px; }
 levelbar.space block { min-height: 6px; border-radius: 99px; }
@@ -175,6 +187,7 @@ toastoverlay > toast { margin-bottom: 76px; }
 
 /* Merkzettel */
 .due-count { min-width: 12px; padding: 1px 6px; border-radius: 99px; font-size: 0.85em; font-weight: bold; background: #c2412d; color: #ffffff; }
+.place .due-count { min-width: 8px; padding: 0 4px; margin: -5px -3px 0 0; font-size: 0.7em; }
 .note-paper { background: #ffd84d; box-shadow: 0 2px 8px rgb(0 0 0 / 25%); }
 .note, .note text { background: none; color: #3b2f00; caret-color: #3b2f00; font-size: 1.1em; }
 .done { min-width: 28px; min-height: 28px; padding: 0; background: var(--bar-bg); color: #ffffff; }

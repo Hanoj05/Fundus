@@ -26,7 +26,7 @@ Status-Kennzeichen: 💭 nur Idee · 🤔 wird ernsthaft überlegt · ➡️ in 
 - 💭 **Spielstände mitsichern** {#i16} – Zurückgestellt, braucht Jonah eher nicht
 
 ## Homelab
-- 🤔 **Server in der Schiene** {#i6} – Rechner aus der SSH-Konfiguration und Samba-Freigaben als Orte, mit Punkt für
+- 🤔 **Server in der Seitenleiste** {#i6} – Rechner aus der SSH-Konfiguration und Samba-Freigaben als Orte, mit Punkt für
   „erreichbar“
 - 💭 **Terminal hier, auch auf dem Server** {#i7} – In einem Server-Ordner öffnet sich das Terminal per SSH gleich dort
 - 🤔 **An Gerät schicken** {#i17} – Rechtsklick schickt an Server per SSH (wie `scp`) und ans Handy über Tailscale. Muss

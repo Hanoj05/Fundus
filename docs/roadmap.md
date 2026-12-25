@@ -14,6 +14,8 @@ Nichts.
 - [x] Eigene Fenster zum Öffnen und Speichern in anderen Apps (25.12.2026)
 
 ## Funktionen
+- [x] Seitenleiste neu: Angeheftet, Ordner, Laufwerke, Server; umschaltbar zwischen Fächern und Liste (25.12.2026)
+- [x] Pfad anklicken und von Hand ändern (25.12.2026)
 - [x] Neu in Rust geschrieben, gleiche Funktionen wie die Python-Fassung (24.12.2026)
 - [x] Tabs als farbige Ordnerreiter oben, Pfad als Zeile darunter (24.12.2026)
 - [x] Von „Ablage“ in „Fundus“ umbenannt (24.12.2026)

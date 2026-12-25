@@ -2,6 +2,27 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
 
+## 2026-12-25 – Seitenleiste mit Namen, als Fächer oder als Liste
+- Die schmale Schiene blieb auch aufgeräumt unübersichtlich. Jetzt steht der Name neben dem Symbol, sortiert nach
+  Angeheftet, Ordner, Laufwerke und Server.
+- Jonah wollte aus drei Entwürfen zwei zum Umschalten: Fächer mit Reitern und Füllstand (Standard) oder eine einfache
+  Liste. Der Schalter steht im Hauptmenü und in den Einstellungen.
+- „Angeheftet“ erscheint nur, wenn etwas angeheftet ist. Dahinter stecken die Lesezeichen, gemeinsam mit GNOME Dateien.
+- „Server hinzufügen“ merkt sich den Server. Adressen mit Passwort darin werden nicht gespeichert.
+- Hängt ein Laufwerk aus `/etc/fstab` nicht, steht „nicht da“ dahinter.
+- Zurück: `src/sidebar.rs`, `src/style.css` und `src/window.rs` aus Commit `9d6529d` holen.
+
+## 2026-12-25 – Oberflächentests ohne Grafikkarte
+- Lief nebenbei der Unreal Editor, scheiterten dieselben Prüfungen mal so, mal so, auch mit altem Code. Jetzt rechnet
+  der Prozessor die Testfenster, das dauert gleich lang und stört nebenbei nicht.
+- Zurück: in `pruefen.sh` die drei Variablen `LIBGL_ALWAYS_SOFTWARE`, `__EGL_VENDOR_LIBRARY_FILENAMES` und
+  `GSK_RENDERER` entfernen.
+
+## 2026-12-25 – Pfad zum Hineinklicken
+- Jonah wollte den Pfad mit der Maus ändern können. Klick auf den offenen Ordner oder daneben macht daraus ein
+  Eingabefeld, vorher ging das nur mit Strg+L. Die Ordneroptionen liegen jetzt auf dem Pfeil dahinter.
+- Zurück: `src/pathbar.rs` aus Commit `9d6529d` holen.
+
 ## 2026-12-25 – Eigene Fenster zum Öffnen und Speichern
 - Sie laufen als eigener Prozess. Ein Absturz oder ein Update des einen stört den anderen nicht.
 - Dieser Prozess fragt das Portal nicht nach Einstellungen: Es wartet beim Start selbst auf ihn, beide stünden still.

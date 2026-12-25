@@ -107,5 +107,7 @@ elif [[ ! -e $dienst ]]; then
     echo "GNOME Dateien damit ersetzen: ./install.sh --standard"
 fi
 if busctl --user status "$id" &> /dev/null; then
-    echo "Fundus läuft noch in der alten Fassung: alle Fundus-Fenster schließen und neu öffnen."
+    offen=$(busctl --user --list tree "$id" | grep -c '/window/') || true
+    echo "Fundus läuft noch in der alten Fassung, Fenster offen: $offen (auch auf anderen Arbeitsflächen)."
+    echo "Die neue kommt erst, wenn alle geschlossen sind und Fundus neu startet."
 fi
