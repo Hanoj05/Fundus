@@ -13,6 +13,12 @@ Nichts.
 - [x] Neues Logo: Katze in der Pappmappe (25.12.2026)
 - [x] Eigene Fenster zum Öffnen und Speichern in anderen Apps (25.12.2026)
 
+## Mit anderen teilen
+- [x] Privates Repo auf GitHub (25.12.2026)
+- [ ] Lizenz festlegen und als Datei dazulegen, Vorschlag: GPL-3.0, weil Fundus Poppler nutzt
+- [ ] README für andere: ohne „Alte Fassung“ und eigene Pfade, mit neuem Bild (das jetzige zeigt die alte Seitenleiste)
+- [ ] Auf öffentlich umstellen
+
 ## Funktionen
 - [x] Seitenleiste neu: Angeheftet, Ordner, Laufwerke, Server; umschaltbar zwischen Fächern und Liste (25.12.2026)
 - [x] Pfad anklicken und von Hand ändern (25.12.2026)

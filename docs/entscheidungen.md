@@ -2,6 +2,14 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
 
+## 2026-12-25 – Fundus liegt auf GitHub, erst privat
+- Jonah möchte Fundus mit anderen teilen. Für öffentlich fehlen noch Lizenz, README für andere und ein neues Bild, siehe
+  [Roadmap](roadmap.md).
+- In den Commits steht die anonyme GitHub-Adresse statt der privaten, sonst wäre die später für alle sichtbar. Für dieses
+  Projekt ist sie fest eingestellt (`git config user.email`).
+- Haken: Was einmal hochgeladen ist, bleibt in der Historie. Nach dem Umstellen sehen andere auch alte Fassungen.
+- Zurück: Repo auf GitHub löschen, hier `git remote remove origin`.
+
 ## 2026-12-25 – Seitenleiste mit Namen, als Fächer oder als Liste
 - Die schmale Schiene blieb auch aufgeräumt unübersichtlich. Jetzt steht der Name neben dem Symbol, sortiert nach
   Angeheftet, Ordner, Laufwerke und Server.

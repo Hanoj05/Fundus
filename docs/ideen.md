@@ -47,3 +47,7 @@ Status-Kennzeichen: 💭 nur Idee · 🤔 wird ernsthaft überlegt · ➡️ in 
 - 💭 **Kann weg?** {#i11} – Findet schon entpackte Archive, alte Installationsdateien und sehr große Dateien
 - 💭 **Ordner vergleichen** {#i12} – Zwei ähnliche Ordner nebeneinander: Was fehlt wo, was ist neuer?
 - 💭 **Text in Screenshots finden** {#i13} – Die Suche liest mit, was auf dem Bild steht
+
+## Fundus selbst
+- ➡️ **Auf GitHub legen** {#i22} – Erst privat, als Kopie außerhalb des Rechners; öffentlich, sobald Lizenz und README
+  so weit sind
