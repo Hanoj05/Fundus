@@ -22,6 +22,19 @@ unsafe extern "C" {
         error: *mut *mut g::GError) -> g::gboolean;
 }
 
+#[link(name = "gtk-4")]
+unsafe extern "C" {
+    fn gdk_wayland_toplevel_set_transient_for_exported(toplevel: *mut GObject, handle: *const c_char) -> g::gboolean;
+}
+
+/// Hängt ein Fenster an das einer anderen App, deren Kennung das Portal liefert.
+pub fn set_foreign_parent(surface: &gtk::gdk::Surface, handle: &str) {
+    if surface.type_().name() == "GdkWaylandToplevel" {
+        let toplevel: *mut gtk::gdk::ffi::GdkSurface = surface.to_glib_none().0;
+        unsafe { gdk_wayland_toplevel_set_transient_for_exported(toplevel.cast(), handle.to_glib_none().0); }
+    }
+}
+
 /// Die Fabrik von GNOME; laut deren Doku von mehreren Threads zugleich benutzbar.
 #[derive(Clone)]
 pub struct ThumbnailFactory(glib::Object);

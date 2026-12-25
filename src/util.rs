@@ -12,6 +12,11 @@ use std::path::{Path, PathBuf};
 pub const APP_ID: &str = "de.aislop.Fundus";
 pub const ATTRIBUTES: &str = "standard::*,time::modified,time::created,time::access,unix::mode,owner::user,\
     owner::group,access::*,trash::*,recent::*,metadata::fundus-farbe";
+/// Läuft dieser Prozess nur für die Fenster zum Öffnen und Speichern in anderen Apps?
+pub fn is_chooser() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--auswahl")
+}
+
 pub const COLOR_KEY: &str = "metadata::fundus-farbe";
 
 pub fn home() -> gio::File {
@@ -153,6 +158,9 @@ pub fn set_pref(write: impl FnOnce(&mut Prefs)) {
 }
 
 pub fn save_prefs() {
+    if is_chooser() {
+        return; // sonst überschriebe die Auswahl, was das eigentliche Fundus inzwischen gespeichert hat
+    }
     let text = pref(|p| serde_json::to_string_pretty(p).unwrap());
     if let Err(e) = write_atomic(&Prefs::path(), &text) {
         eprintln!("Einstellungen nicht gespeichert: {e}");
@@ -338,6 +346,10 @@ pub fn launch_context() -> gdk::AppLaunchContext {
         context.setenv("LANGUAGE", original);
     }
     context.unsetenv("FUNDUS_LANGUAGE");
+    if is_chooser() {
+        context.unsetenv("ADW_DISABLE_PORTAL");
+        context.unsetenv("GDK_DEBUG");
+    }
     context
 }
 

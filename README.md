@@ -41,8 +41,13 @@ Notizen und die Wahl als Standard bleiben erhalten. Auch nach einem Wechsel auf 
 
 ## GNOME Dateien ersetzen
 
-`./install.sh --standard` stellt vier Dinge um: Ordner öffnen sich in Fundus, Archive entpackt Fundus, „Im Ordner anzeigen“ aus anderen Apps
-landet in Fundus (`org.freedesktop.FileManager1`), und im Dock steht Fundus an der Stelle von GNOME Dateien.
+`./install.sh --standard` stellt um:
+
+- Ordner öffnen sich in Fundus, Archive entpackt Fundus.
+- „Im Ordner anzeigen“ aus anderen Apps landet in Fundus (`org.freedesktop.FileManager1`).
+- Die Fenster zum Öffnen und Speichern in anderen Apps kommen von Fundus (XDG-Portal). Sie laufen als eigener Prozess
+  `fundus --auswahl`, der sich nach zehn Sekunden ohne Fenster beendet.
+- Im Dock steht Fundus an der Stelle von GNOME Dateien.
 
 ## Aufbau
 
@@ -84,6 +89,7 @@ Fundus hieß zuerst „Ablage“ und war in Python geschrieben. Diese Fassung li
 | `src/folder.rs` | Ordnerinhalt, der sich selbst aktuell hält |
 | `src/browser.rs` | Dateiansicht eines Tabs, Suche, Ziehen und Ablegen |
 | `src/service.rs` | „Im Ordner anzeigen“ aus anderen Apps |
+| `src/chooser.rs` | Fenster zum Öffnen und Speichern in anderen Apps |
 | `src/window.rs`, `app.rs` | Fenster, Menüs, Aktionen, Vorgänge, Zwischenablage |
 | `src/tabstrip.rs`, `pathbar.rs`, `sidebar.rs`, `start.rs`, `details.rs`, `dialogs.rs`, `preview.rs` | Reiter der Tabs, Pfad, Schiene, Übersicht, Details, Dialoge, Schnellvorschau |
 | `src/art.rs`, `canvas.rs`, `thumbs.rs`, `timeline.rs`, `style.css` | Aussehen und Vorschaubilder |
@@ -102,9 +108,9 @@ FUNDUS_TEST_NETZ=smb://name@server/freigabe <Testdatei> --ignored network   # au
 
 ## Was zum Ersatz von GNOME Dateien noch fehlt
 
-- Die Fenster zum Öffnen und Speichern in anderen Apps stellt GNOME Dateien bereit. Deshalb GNOME Dateien nicht
-  deinstallieren, auch wenn Fundus der Standard ist. Läuft GNOME Dateien gerade und Fundus nicht, landet „Im Ordner
-  anzeigen“ in dieser Zeit noch dort.
+- Apps, die nicht über das Portal fragen, zeigen weiter ihr eigenes Fenster zum Öffnen und Speichern.
+- Läuft GNOME Dateien gerade und Fundus nicht, landet „Im Ordner anzeigen“ in dieser Zeit noch dort.
+- GNOME Dateien installiert lassen: Es ist der Weg zurück, falls mit Fundus etwas nicht stimmt.
 - USB-Geräte, Handys und „Als Administrator öffnen“ sind eingebaut, aber nicht mit echten Geräten
   getestet.
 

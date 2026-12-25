@@ -14,6 +14,10 @@ desktop=$share/applications/$id.desktop
 icon=icons/hicolor/scalable/apps/$id.svg
 # geht dem gleichnamigen Dienst von GNOME Dateien in /usr/share vor
 dienst=$share/dbus-1/services/org.freedesktop.FileManager1.service
+# Fenster zum Öffnen und Speichern in anderen Apps
+auswahl=$share/dbus-1/services/org.freedesktop.impl.portal.desktop.fundus.service
+portal=$share/xdg-desktop-portal/portals/fundus.portal
+portalwahl=${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal/gnome-portals.conf
 
 dienste_neu_lesen() {
     busctl --user --quiet call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig
@@ -34,18 +38,38 @@ typen_umstellen() {
     [[ ${#typen[@]} -eq 0 ]] || xdg-mime default "$2" "${typen[@]}"
 }
 
+portal_an() {
+    install -Dm644 data/fundus.portal "$portal"
+    printf '[D-BUS Service]\nName=org.freedesktop.impl.portal.desktop.fundus\nExec="%s" --auswahl\n' "$start" > "$auswahl"
+    if [[ -e $portalwahl ]] && ! grep -q '^# von Fundus' "$portalwahl"; then
+        echo "$portalwahl gibt es schon, die Fenster zum Öffnen und Speichern bleiben deshalb, wie sie sind."
+        return
+    fi
+    mkdir -p "$(dirname "$portalwahl")"
+    # die eigene Datei ersetzt die des Systems ganz, deshalb deren Inhalt mitnehmen
+    { echo '# von Fundus, siehe install.sh'; cat /usr/share/xdg-desktop-portal/gnome-portals.conf
+      echo 'org.freedesktop.impl.portal.FileChooser=fundus;gnome;gtk;'; } > "$portalwahl"
+}
+
+portal_aus() {
+    if grep -qs '^# von Fundus' "$portalwahl"; then rm "$portalwahl"; fi
+    rm -f "$auswahl" "$portal"
+}
+
 zurueck() {
     typen_umstellen "$id.desktop" org.gnome.Nautilus.desktop
     dock "$id.desktop" org.gnome.Nautilus.desktop
     rm -f "$dienst"
+    portal_aus
     dienste_neu_lesen
+    systemctl --user try-restart xdg-desktop-portal
 }
 
 case ${1:-} in ''|--standard|--zurueck|--entfernen) ;; *) sed -n '2,6s/^# *//p' "$0"; exit 1 ;; esac
 
 if [[ ${1:-} == --zurueck ]]; then
     zurueck
-    echo "Ordner und Archive öffnen sich wieder in GNOME Dateien."
+    echo "GNOME Dateien ist wieder für alles zuständig."
     exit
 fi
 
@@ -69,14 +93,17 @@ echo "Fertig. „Fundus“ steht jetzt in der App-Übersicht."
 if [[ ${1:-} == --standard ]]; then
     mkdir -p "$(dirname "$dienst")"
     printf '[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec="%s" --gapplication-service\n' "$start" > "$dienst"
+    portal_an
     dienste_neu_lesen
+    systemctl --user try-restart xdg-desktop-portal
     xdg-mime default "$id.desktop" inode/directory
     typen_umstellen org.gnome.Nautilus.desktop "$id.desktop"
     dock org.gnome.Nautilus.desktop "$id.desktop"
-    echo "Ordner, Archive und „Im Ordner anzeigen“ öffnen sich jetzt in Fundus. Zurück: ./install.sh --zurueck"
+    echo "Fundus ersetzt jetzt GNOME Dateien, auch beim Öffnen und Speichern in anderen Apps."
+    echo "Zurück: ./install.sh --zurueck"
 elif [[ ! -e $dienst ]]; then
     echo "GNOME Dateien damit ersetzen: ./install.sh --standard"
 fi
-if pgrep -u "$UID" -x fundus > /dev/null; then
+if busctl --user status "$id" &> /dev/null; then
     echo "Fundus läuft noch in der alten Fassung: alle Fundus-Fenster schließen und neu öffnen."
 fi

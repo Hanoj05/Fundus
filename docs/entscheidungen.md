@@ -2,6 +2,17 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
 
+## 2026-12-25 – Eigene Fenster zum Öffnen und Speichern
+- Sie laufen als eigener Prozess. Ein Absturz oder ein Update des einen stört den anderen nicht.
+- Dieser Prozess fragt das Portal nicht nach Einstellungen: Es wartet beim Start selbst auf ihn, beide stünden still.
+- Er speichert keine Einstellungen. Notizen werden vor jeder Änderung neu gelesen, damit keine verloren gehen.
+- Zurück: `./install.sh --zurueck`, oder nur dafür `~/.config/xdg-desktop-portal/gnome-portals.conf` löschen und neu
+  anmelden.
+
+## 2026-12-25 – Logo: Katze in der Pappmappe
+- Von GPT-6.3 Astra gezeichnet, Jonah hat aus acht Entwürfen gewählt. Fällt auf und passt zu den Papp-Ordnern.
+- Zurück: `data/icons` aus dem ersten Commit holen und `./install.sh`.
+
 ## 2026-12-25 – Archive, Skripte und Netzlaufwerke
 - Fundus nutzt die Skripte aus dem Ordner von GNOME Dateien (`~/.local/share/nautilus/scripts`) mit, statt eigene zu
   verlangen. So bleiben „Send to Claude“ und „Open in Claude Code“ auch dann aktuell, wenn Claude sie ändert.
@@ -13,7 +24,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste oben.
 ## 2026-12-25 – Fundus ersetzt GNOME Dateien
 - `./install.sh --standard` stellt Ordner, „Im Ordner anzeigen“ und das Dock um. Ein eigener Schalter, damit ein
   einfaches `./install.sh` nur aktualisiert und nichts am System umstellt.
-- GNOME Dateien bleibt installiert, weil es die Fenster zum Öffnen und Speichern stellt.
+- GNOME Dateien bleibt installiert, als Weg zurück.
 - Haken: Fundus übernimmt „Im Ordner anzeigen“ auch ohne den Schalter, solange es läuft.
 - Zurück: `./install.sh --zurueck`
 
