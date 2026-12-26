@@ -1,141 +1,190 @@
 # Fundus
 
-Dateiexplorer für GNOME, geschrieben in Rust mit GTK 4 und libadwaita. Läuft auch unter [KDE Plasma](#kde-plasma). Eigenes
-Aussehen und ein paar Funktionen, die andere Explorer nicht haben. Die Oberfläche gibt es nur auf Deutsch.
+A file manager for Linux, written in Rust with GTK 4 and libadwaita. It has its own look and a few features other file
+managers don't have. It runs on GNOME, [KDE Plasma](#kde-plasma) and other desktops. The app itself only speaks German.
 
-![Ein Ordner in Fundus](Vorschau.png)
+![A folder in Fundus](Vorschau.png)
 
-## Aktueller Stand (Kurzfassung)
+## Current status
 
-| Bereich | Stand |
+| Area | Status |
 |---|---|
-| Funktionen | vollständig, siehe [Besonderheiten](#besonderheiten) und [Außerdem](#außerdem) |
-| Tests | Funktionstests und Oberflächentest, siehe [Tests](#tests) |
-| Ersatz für GNOME Dateien | fertig; offen: Test mit echten Geräten, siehe [Roadmap](docs/roadmap.md) |
-| KDE Plasma | läuft und ersetzt Dolphin; geprüft nur in einem Testsystem mit Plasma 6.8 |
+| Features | complete, see [Highlights](#highlights) and [Also included](#also-included) |
+| Tests | function tests and interface test, see [Tests](#tests) |
+| Replacing your file manager | done; still open: a test with real devices, see the [roadmap](docs/roadmap.md) |
+| Fedora with GNOME | tested on a real computer with Bazzite 45 |
+| Arch, Ubuntu 26.04, Debian 13, openSUSE Tumbleweed, KDE Plasma | tested in containers, not yet on real computers |
 
-## Besonderheiten
+## Highlights
 
-- **Wiedervorlage** (Rechtsklick): Die Datei liegt am gewählten Tag auf der Übersicht, mit Zähler in der Seitenleiste.
-- **Haltbarkeit** (Rechtsklick, nur Dateien): Ab dem gewählten Tag wandert die Datei von selbst in den **Papierkorb**, nie
-  endgültig weg. Das passiert nur, während Fundus läuft. Liegt am selben Pfad inzwischen eine andere Datei, wird sie
-  verschont. Speichert ein Programm die Datei durch Ersetzen, verfällt deshalb auch die Haltbarkeit.
-- **Haftnotiz** (Strg+E): Klebt sichtbar auf Datei oder Ordner und wird von der Suche gefunden.
-- **Zeitstrahl** (Strg+J): Zeigt, wann im Ordner gearbeitet wurde. Mit der Maus einen Zeitraum aufziehen filtert.
-- **Ordner zeigen ihren Inhalt**: Bilder schauen heraus, leere Ordner sehen leer aus. Farbe per Rechtsklick.
+- **Reminders** (*Wiedervorlage*, right-click): On the day you choose, the file shows up on the overview, with a counter in
+  the sidebar.
+- **Expiry dates** (*Haltbarkeit*, right-click, files only): From the day you choose, the file moves to the **trash** by
+  itself. It is never deleted for good. This only happens while Fundus is running. If there is a different file at the same
+  path by then, it is left alone. That is why the date is also lost when a program saves the file by replacing it.
+- **Sticky notes** (*Haftnotiz*, Ctrl+E): They stick visibly to a file or folder, and the search finds them.
+- **Timeline** (*Zeitstrahl*, Ctrl+J): Shows when work was done in a folder. Drag over a period with the mouse to see only
+  the files from that time.
+- **Folders show what is inside**: Pictures stick out, empty folders look empty. Right-click to give them a color.
 
-## Außerdem
+## Also included
 
-Tabs, Raster und Liste, Übersicht mit zuletzt benutzten Dateien und Speicherplatz, Schnellvorschau (Leertaste) für Bilder,
-Text, PDF, Audio und Video, Suche nach Name, Inhalt, Typ und Datum, Rückgängig und Wiederholen, Konfliktabfrage beim
-Kopieren, Stapelumbenennung, Archive (ZIP mit Passwort, TAR.XZ, TAR.GZ, 7Z), Papierkorb, Laufwerke, Netzwerk,
-Eigenschaften mit Rechten und Prüfsumme, die Rechtsklick-Skripte aus GNOME Dateien, „Zu Steam hinzufügen“. Lesezeichen und
-Zwischenablage sind mit GNOME Dateien gemeinsam.
-Alle Tastenkürzel: Strg+?
+Tabs, grid and list view, an overview with recent files and disk space, quick preview (space bar) for pictures, text, PDF,
+audio and video, search by name, content, type and date, undo and redo, questions about conflicts while copying, batch
+renaming, archives (ZIP with password, TAR.XZ, TAR.GZ, 7Z), trash, drives, network, properties with permissions and
+checksum, the right-click scripts from GNOME Files, adding games to Steam (on Bazzite and other systems with
+`steamos-add-to-steam`). Bookmarks and clipboard are shared with GNOME Files.
+All keyboard shortcuts: Ctrl+?
 
-## Aufbau
+## Layout
 
-Jeder offene Tab ist ein Ordnerreiter oben, in der Farbe seines Ordners. Neue Tabs gibt es mit Mittelklick auf einen
-Ordner oder Strg+T. Reiter lassen sich umsortieren, in ein anderes Fenster ziehen oder zu einem eigenen Fenster
-herausziehen; Mittelklick schließt sie. Darunter steht der Pfad: Klick auf einen Teil öffnet ihn, Klick auf den
-letzten oder daneben macht daraus ein Eingabefeld (auch Strg+L). Der Pfeil dahinter zeigt die Ordneroptionen. Links
-liegt die Seitenleiste (F9) mit Angeheftetem, Ordnern, Laufwerken und Servern, wahlweise als Fächer oder Liste
-(Hauptmenü oder Einstellungen), rechts die Details (F4). Ordner sind aus Karton oder in der Farbe, die du ihnen gibst.
+Every open tab is a folder tab at the top, in the color of its folder. A middle-click on a folder or Ctrl+T opens a new
+one. Tabs can be reordered, dragged into another window or pulled out into a window of their own, a middle-click closes
+them. Below is the path: a click on a part opens it, a click on the last part or next to it turns the path into a text
+field (so does Ctrl+L). The arrow behind it shows the folder options. On the left is the sidebar (F9) with pinned items,
+folders, drives and servers, as drawers or as a simple list (main menu or settings), on the right are the details (F4).
+Folders are made of cardboard or have the color you give them.
 
-## Installieren
+## Installing
 
-Fertige Pakete gibt es nicht, Fundus wird auf deinem Rechner gebaut. Das geht auf Systemen mit Fedora als Grundlage, getestet
-ist es mit Bazzite 45. Nötig sind Git, Podman, GTK ≥ 4.20 und libadwaita ≥ 1.8. Mit GNOME ist außer Git alles schon dabei,
-für KDE braucht es [ein paar Pakete](#kde-plasma).
+There are no ready-made packages, you build Fundus on your computer. That takes a few minutes.
+
+### 1. Get what the build needs
+
+Pick your system. Ubuntu 24.04 and everything based on it, like Linux Mint 22, is too old. If you want thumbnails of PDFs
+on Arch, Ubuntu, Debian or openSUSE, add `papers` to the list.
+
+#### Fedora and systems based on it, like Bazzite, Silverblue and Kinoite
+
+With GNOME, everything except Git is already there. With KDE and other desktops, a few packages are missing, the last three
+are for thumbnails:
+
+```sh
+sudo dnf install git podman gtksourceview5 gnome-desktop4 gnome-autoar gvfs gvfs-smb gvfs-mtp \
+    glycin-thumbnailer gst-thumbnailers papers-thumbnailer
+```
+
+On systems with a read-only base like Kinoite and Bazzite, use `rpm-ostree install --allow-inactive` instead of
+`sudo dnf install` and restart afterwards.
+
+Fundus is built in a Podman container here, so you do not have to install Rust. The first build creates the image
+`fundus-bau:<Fedora version>` (about 1.5 GB) and the volume `fundus-cargo`. To get rid of them:
+`podman rmi fundus-bau:45; podman volume rm fundus-cargo`.
+
+#### Arch and systems based on it
+
+```sh
+sudo pacman -S --needed git base-devel rust gtk4 libadwaita gtksourceview5 poppler-glib gnome-desktop-4 gnome-autoar \
+    gvfs gvfs-smb gvfs-mtp xdg-utils glycin gst-thumbnailers
+```
+
+#### Ubuntu 26.04 or newer
+
+```sh
+sudo apt install git cargo libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libpoppler-glib-dev \
+    libgnome-desktop-4-dev libgnome-autoar-0-dev gvfs-backends xdg-utils glycin-thumbnailers gst-video-thumbnailer
+```
+
+#### Debian 13
+
+The Rust that comes with Debian 13 is too old, `rustup` gets a newer one:
+
+```sh
+sudo apt install git gcc rustup libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libpoppler-glib-dev \
+    libgnome-desktop-4-dev libgnome-autoar-0-dev gvfs-backends xdg-utils ffmpegthumbnailer
+rustup default stable
+```
+
+#### openSUSE Tumbleweed
+
+```sh
+sudo zypper install git cargo gtk4-devel libadwaita-devel gtksourceview5-devel libpoppler-glib-devel \
+    libgnome-desktop-4-devel gnome-autoar-devel gvfs gvfs-backends gvfs-backend-samba xdg-utils desktop-file-utils \
+    gst-thumbnailers
+```
+
+#### Other systems
+
+You need GTK ≥ 4.18, libadwaita ≥ 1.7, GLib ≥ 2.84 and Rust ≥ 1.92, plus GtkSourceView 5, Poppler with GLib, GNOME
+Desktop 4 and GNOME Autoar. The installer says which libraries are missing or too old.
+
+### 2. Build and install
 
 ```sh
 git clone https://github.com/Hanoj05/Fundus.git
 cd Fundus
-./install.sh               # bauen und für den aktuellen Benutzer installieren (ohne root)
-./install.sh --standard    # dasselbe, und Fundus ersetzt GNOME Dateien, unter KDE Dolphin
-./install.sh --zurueck     # der alte Dateiexplorer ist wieder Standard, Fundus bleibt installiert
-./install.sh --entfernen   # zurückstellen und Fundus entfernen
+./install.sh               # build and install for the current user, without root
+./install.sh --standard    # the same, and Fundus replaces your file manager
+./install.sh --zurueck     # your old file manager is the default again, Fundus stays installed
+./install.sh --entfernen   # the same, and Fundus is removed
 ```
 
-Gebaut wird in einem Podman-Container, Rust musst du nicht installieren. Beim ersten Mal entstehen dafür das Image
-`fundus-bau:<Fedora-Version>` (rund 1,5 GB) und das Volume `fundus-cargo`. Wieder loswerden:
-`podman rmi fundus-bau:45; podman volume rm fundus-cargo`.
+## Updating
 
-## Aktualisieren
+Run `git pull && ./install.sh`, then close all Fundus windows and open it again. Settings, notes and the choice of your
+file manager are kept. Also run `./install.sh` once after a big system upgrade, so Fundus matches the new libraries.
 
-`git pull && ./install.sh`, dann alle Fundus-Fenster schließen und neu öffnen. Einstellungen, Notizen und die Wahl als
-Standard bleiben erhalten. Auch nach einem Wechsel auf eine neue Fedora-Hauptversion einmal `./install.sh` ausführen, das
-Image dafür entsteht von selbst.
+## Replacing your file manager
 
-## GNOME Dateien oder Dolphin ersetzen
+This is what `./install.sh --standard` changes:
 
-`./install.sh --standard` stellt um:
+- Folders open in Fundus. So do archives, if your old file manager opened them, like GNOME Files does.
+- "Show in folder" in other apps opens Fundus (`org.freedesktop.FileManager1`).
+- The open and save dialogs in other apps come from Fundus (XDG portal). They run as a separate process,
+  `fundus --auswahl`, which quits after ten seconds without a window.
+- In the GNOME dock, Fundus takes the place of the old file manager.
 
-- Ordner öffnen sich in Fundus. Unter GNOME entpackt Fundus auch Archive, unter KDE bleibt dafür Ark zuständig.
-- „Im Ordner anzeigen“ aus anderen Apps landet in Fundus (`org.freedesktop.FileManager1`).
-- Die Fenster zum Öffnen und Speichern in anderen Apps kommen von Fundus (XDG-Portal). Sie laufen als eigener Prozess
-  `fundus --auswahl`, der sich nach zehn Sekunden ohne Fenster beendet.
-- Im Dock von GNOME steht Fundus an der Stelle von GNOME Dateien.
-
-Lass den alten Dateiexplorer installiert: Er ist der Weg zurück, falls mit Fundus etwas nicht stimmt.
+Keep your old file manager installed: it is the way back if something is wrong with Fundus.
 
 ## KDE Plasma
 
-Einem Fedora mit KDE fehlen ein paar Pakete, die unter GNOME schon da sind. Einmal vor `./install.sh`:
+- KDE apps keep their own open and save dialogs.
+- Archives still open in Ark.
+- Cutting in Fundus and pasting in Dolphin only copies, the original stays. It is the same the other way round.
 
-```sh
-sudo dnf install gtksourceview5 gnome-desktop4 gnome-autoar gvfs gvfs-smb gvfs-mtp \
-    glycin-thumbnailer gst-thumbnailers papers-thumbnailer
-```
+## Limitations
 
-Die letzten drei erzeugen die Vorschaubilder. Auf Kinoite und Bazzite mit KDE heißt es `rpm-ostree install` statt
-`sudo dnf install`, danach neu starten.
+- USB devices, phones and "Als Administrator öffnen" (open as administrator) are built in, but not tested with real
+  devices.
+- Apps that do not ask the portal still show their own open and save dialogs.
+- While your old file manager is running and Fundus is not, "Show in folder" still goes there.
+- If another program moves a file, its note and dates stay behind at the old path.
+- Only local files have thumbnails.
+- On Samba shares, Fundus shows its own changes right away, those from other devices only after F5.
 
-- Programme von KDE behalten ihre eigenen Fenster zum Öffnen und Speichern.
-- Ausschneiden in Fundus und Einfügen in Dolphin kopiert nur, das Original bleibt liegen. Umgekehrt ist es genauso.
+## Where to find what
 
-## Grenzen
-
-- USB-Geräte, Handys und „Als Administrator öffnen“ sind eingebaut, aber nicht mit echten Geräten getestet.
-- Apps, die nicht über das Portal fragen, zeigen weiter ihr eigenes Fenster zum Öffnen und Speichern.
-- Läuft GNOME Dateien oder Dolphin gerade und Fundus nicht, landet „Im Ordner anzeigen“ in dieser Zeit noch dort.
-- Verschiebt ein anderes Programm eine Datei, bleiben Notiz und Termine am alten Pfad zurück.
-- Vorschaubilder gibt es nur für lokale Dateien.
-- Auf Samba-Freigaben zeigt Fundus eigene Änderungen sofort, die von anderen Geräten erst nach F5.
-
-## Wo liegt was
-
-| Datei | Aufgabe |
+| File | Purpose |
 |---|---|
-| `src/ops.rs` | Kopieren, Verschieben, Löschen, Archive, Rückgängig. Ohne Oberfläche. |
-| `src/marks.rs` | Wiedervorlage, Haltbarkeit, Haftnotizen |
-| `src/folder.rs` | Ordnerinhalt, der sich selbst aktuell hält |
-| `src/browser.rs` | Dateiansicht eines Tabs, Suche, Ziehen und Ablegen |
-| `src/service.rs` | „Im Ordner anzeigen“ aus anderen Apps |
-| `src/chooser.rs` | Fenster zum Öffnen und Speichern in anderen Apps |
-| `src/window.rs`, `app.rs` | Fenster, Menüs, Aktionen, Vorgänge, Zwischenablage |
-| `src/tabstrip.rs`, `pathbar.rs`, `sidebar.rs`, `start.rs`, `details.rs`, `dialogs.rs`, `preview.rs` | Reiter der Tabs, Pfad, Seitenleiste, Übersicht, Details, Dialoge, Schnellvorschau |
-| `src/art.rs`, `canvas.rs`, `thumbs.rs`, `timeline.rs`, `style.css` | Aussehen und Vorschaubilder |
-| `src/ffi.rs` | Anbindung an GnomeDesktop und GnomeAutoar, für die es keine aktuellen Rust-Pakete gibt |
+| `src/ops.rs` | Copying, moving, deleting, archives, undo. Without any interface. |
+| `src/marks.rs` | Reminders, expiry dates, sticky notes |
+| `src/folder.rs` | Folder contents that keep themselves up to date |
+| `src/browser.rs` | File view of a tab, search, drag and drop |
+| `src/service.rs` | "Show in folder" from other apps |
+| `src/chooser.rs` | Open and save dialogs in other apps |
+| `src/window.rs`, `app.rs` | Windows, menus, actions, running operations, clipboard |
+| `src/tabstrip.rs`, `pathbar.rs`, `sidebar.rs`, `start.rs`, `details.rs`, `dialogs.rs`, `preview.rs` | Tabs, path, sidebar, overview, details, dialogs, quick preview |
+| `src/art.rs`, `canvas.rs`, `thumbs.rs`, `timeline.rs`, `style.css` | Look and thumbnails |
+| `src/ffi.rs` | Connection to GnomeDesktop and GnomeAutoar, which have no up-to-date Rust packages |
 
-Gespeichert wird in `~/.config/fundus/einstellungen.json` und `~/.local/share/fundus-merkzettel.json`.
-Ordnerfarben liegen in den GNOME-Metadaten.
+Fundus saves to `~/.config/fundus/einstellungen.json` and `~/.local/share/fundus-merkzettel.json`. Folder colors are in the
+GNOME metadata.
 
 ## Tests
 
 ```sh
-./bauen.sh test --no-run    # baut die Tests und nennt die Datei; sie muss außerhalb des Containers laufen (Papierkorb)
-FUNDUS_TEST_NETZ=smb://name@server/freigabe <Testdatei> --ignored network   # auf einer echten Freigabe
-./pruefen.sh                # bedient die Oberfläche mit Maus und Tastatur in unsichtbaren GNOME-Sitzungen
+./bauen.sh test --no-run    # builds the tests and names the file; run that file outside of the container (trash)
+FUNDUS_TEST_NETZ=smb://name@server/share <test file> --ignored network   # on a real network share
+./pruefen.sh                # uses the interface with mouse and keyboard in invisible sessions, needs mutter
 ```
 
-## Dokumentation
+## Documentation
 
-- [Ideen](docs/ideen.md) – noch nichts entschieden
-- [Roadmap](docs/roadmap.md) – konkrete Aufgaben
-- [Entscheidungen](docs/entscheidungen.md) – warum etwas so gebaut ist
+- [Ideas](docs/ideas.md) – nothing is decided yet
+- [Roadmap](docs/roadmap.md) – concrete tasks
+- [Decisions](docs/decisions.md) – why things are built the way they are
 
-## Lizenz
+## License
 
-Copyright © 2026 Hanoj05. Fundus steht unter der [GPL-3.0](LICENSE): Du darfst es nutzen, ändern und weitergeben. Geänderte
-Fassungen gibst du mit Quellcode und unter derselben Lizenz weiter.
+Copyright © 2026 Hanoj05. Fundus is under the [GPL-3.0](LICENSE): You may use, change and share it. If you share a changed
+version, share its source code under the same license.

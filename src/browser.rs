@@ -514,7 +514,7 @@ impl Browser {
             keys.add_shortcut(gtk::Shortcut::new(gtk::ShortcutTrigger::parse_string(trigger), Some(action)));
         }
         self.stack.add_controller(keys);
-        self.entry.set_key_capture_widget(Some(&self.stack));
+        self.search_bar.set_key_capture_widget(Some(&self.stack));
 
         let click = gtk::GestureClick::builder().button(0).propagation_phase(CAPTURE).build();
         click.connect_pressed(glib::clone!(

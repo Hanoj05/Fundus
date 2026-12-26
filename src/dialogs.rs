@@ -152,7 +152,7 @@ pub fn ask_day(parent: &Window, heading: &str, body: &str, done: impl FnOnce(Day
     let dialog = question(heading, body, "Festlegen", Suggested);
     let calendar = gtk::Calendar::builder().halign(gtk::Align::Center).build();
     if let Ok(tomorrow) = glib::DateTime::now_local().and_then(|d| d.add_days(1)) {
-        calendar.set_date(&tomorrow);
+        calendar.select_day(&tomorrow);
     }
     for property in ["day", "month", "year"] {
         calendar.connect_notify_local(Some(property), glib::clone!(#[weak] dialog, move |calendar, _| {

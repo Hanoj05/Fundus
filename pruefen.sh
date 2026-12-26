@@ -1,8 +1,8 @@
 #!/bin/bash
-# Oberflächentest: ./pruefen.sh [Ablauf …], ohne Angabe alle zugleich.
-# Jeder Ablauf bekommt eine eigene unsichtbare GNOME-Sitzung samt Einstellungen, Papierkorb und Beispieldateien;
-# die eigenen Dateien und Einstellungen bleiben unberührt. Gerechnet wird ohne Grafikkarte, sonst scheitern die Tests,
-# wenn ein Spiel oder Unreal sie auslastet. Bilder landen in target/bilder.
+# Interface test: ./pruefen.sh [flow ...], without arguments all of them, a few at a time.
+# Each flow gets its own invisible GNOME session with its own settings, trash and sample files; your files and
+# settings stay untouched. It runs without the graphics card, otherwise the tests fail while a game uses it.
+# Screenshots end up in target/bilder.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 ./bauen.sh build --features pruefung
@@ -12,8 +12,8 @@ pruefe() {
     local basis lauf
     basis=$(mktemp -d "$HOME/.cache/fundus-pruefung-XXXXXX"); lauf=$(mktemp -d)
     mkdir -p "$basis"/{config/gtk-3.0,data,cache}
-    cp -a beispiele "$basis/w"
-    # die Fenster zum Öffnen und Speichern laufen als eigener Prozess hinter dem Portal
+    cp -a beispiele "$basis/w"; mkdir -p "$basis"/w/{Musik,Rechnungen}  # empty, git does not keep them
+    # the open and save dialogs run as a separate process behind the portal
     local art=(); [[ $1 != auswahl ]] || art=(--auswahl)
     mkdir -p "$basis"/{config,data}/xdg-desktop-portal/portals
     cp data/fundus.portal "$basis/data/xdg-desktop-portal/portals/"
@@ -28,15 +28,18 @@ pruefe() {
         --virtual-monitor 1400x900 -- bash -c \
         'WAYLAND_DISPLAY=fundus-0 GDK_BACKEND=wayland "$0" "$@"; kill $PPID' \
         "$PWD/target/debug/fundus" "${art[@]}" "$basis/w" > "$bilder/$1.log" 2>&1 || true
-    # gvfs schreibt beim Beenden noch kurz nach
+    # gvfs still writes for a moment while it quits
     rm -rf "$basis" "$lauf" 2>/dev/null || { sleep 1; rm -rf "$basis" "$lauf"; }
     echo "== $1"; grep -E '^(OK|FAIL|FERTIG|     )|panicked|CRITICAL|Gtk-WARNING|Adwaita-WARNING' "$bilder/$1.log"
 }
 
 [[ $# -gt 0 ]] || set -- maus tasten dialoge besonderes modell rest schmal zeit reiter dienst apps auswahl schiene
-for ablauf; do pruefe "$ablauf" & done
+for ablauf; do
+    [[ $(jobs -rp | wc -l) -le $(($(nproc) / 4)) ]] || wait -n || true  # more of them overload the computer
+    pruefe "$ablauf" &
+done
 wait
 cd "$bilder"
 fertig=$(grep -lE '^FERTIG' "${@/%/.log}" | wc -l) || true
-if [[ $fertig -lt $# ]] || grep -H '^FAIL' "${@/%/.log}"; then echo "Nicht alles bestanden."; exit 1; fi
-echo "Alles bestanden: $(cat "${@/%/.log}" | grep -c '^OK') Prüfungen."
+if [[ $fertig -lt $# ]] || grep -H '^FAIL' "${@/%/.log}"; then echo "Not everything passed."; exit 1; fi
+echo "All $(cat "${@/%/.log}" | grep -c '^OK') checks passed."

@@ -1,32 +1,32 @@
-# Regeln für Claude – Fundus
+# Rules for Claude – Fundus
 
-## Projektdateien
+## Project files
 
-- `README.md` – Überblick und **Aktueller Stand**; bei größeren Änderungen mitpflegen
-- `docs/ideen.md` – Ideen mit 💭 / 🤔 / ➡️, nichts ist entschieden
-- `docs/roadmap.md` – Aufgaben `- [ ]` / `- [x]`, Erledigtes mit Datum `(TT.MM.JJJJ)`
-- `docs/entscheidungen.md` – neueste oben, mit Grund und **Zurück:**
+- `README.md` – overview and **Current status**; keep it up to date after larger changes
+- `docs/ideas.md` – ideas with 💭 / 🤔 / ➡️, nothing is decided
+- `docs/roadmap.md` – tasks `- [ ]` / `- [x]`, finished ones with date `(DD.MM.YYYY)`
+- `docs/decisions.md` – newest first, with the reason and **Undo:**
 
-Wird etwas entschieden oder gebaut: Roadmap abhaken, Entscheidung mit Begründung festhalten,
-Idee auf ➡️ setzen. Neue Ideen aus dem Gespräch in `docs/ideen.md` eintragen.
+When something is decided or built: tick it off in the roadmap, record the decision with its reason, set the idea to ➡️.
+Add new ideas from the conversation to `docs/ideas.md`.
 
-## Arbeitsweise
+## How to work
 
-- Sprache: Deutsch, einfache Worte
-- Claude baut
-- Bauen nur mit `./bauen.sh` (Container), auf dem System ist kein Rust installiert
-- Nach Änderungen am Code: Funktionstests und `./pruefen.sh`, bei Änderungen am Aussehen die Bilder in
-  `target/bilder` ansehen
-- Git: nur auf Jonahs Wunsch committen und pushen
+- Language: talk to Jonah in German, simple words. Everything others read is in English: `.md` files, commit messages, the
+  repo description, the output of the scripts. The app itself and the comments in `src/` are German
+- Claude builds
+- Build only with `./bauen.sh`. On Jonah's system it uses a container, there is no Rust installed
+- After changes to the code: function tests and `./pruefen.sh`; after changes to the look, view the pictures in
+  `target/bilder`
+- Git: commit and push only when Jonah asks for it
 
-## Aussehen
+## Look
 
-- Darf nicht wie GNOME Dateien aussehen, kein Lila
-- Farbe tragen nur Dateien, Ordner und Auswahl
+- Must not look like GNOME Files, no purple
+- Only files, folders and the selection carry color
 
-## Tabus
+## Off limits
 
-- App-Kennung `de.aislop.Fundus` nicht ändern: daran hängen App-Eintrag und Standardprogramm
-- Tests nie mit den echten Einstellungen oder dem echten Papierkorb der Oberfläche laufen lassen, dafür gibt es
-  `./pruefen.sh`
-- Keine Geheimnisse in `.md`-Dateien
+- Do not change the app ID `de.aislop.Fundus`: the app entry and the default file manager depend on it
+- Never run the interface tests with the real settings or the real trash, that is what `./pruefen.sh` is for
+- No secrets in `.md` files
