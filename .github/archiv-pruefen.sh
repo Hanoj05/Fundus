@@ -44,8 +44,9 @@ starte() { "$programm" "$HOME" &>> fundus.log & pid=$!; warte fenster List; }
 warte test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 mkdir netz; python3 -m http.server -b "${netz%:*}" -d netz "${netz#*:}" &> netz.log &
 mkdir neu; tar -xzf "$quelle"/fundus-*.tar.gz -C neu; neu=$HOME/neu/fundus/fundus
-if [[ -e $quelle/alt.tar.gz ]]; then tar -xzf "$quelle/alt.tar.gz"; else cp -r neu/fundus .; printf x >> fundus/fundus; fi
+if [[ -e $quelle/alt.tar.gz ]]; then tar -xzf "$quelle/alt.tar.gz"; else cp -r neu/fundus .; fi
 alt=$HOME/fundus/fundus
+if gleich "$alt" "$neu"; then printf x >> "$alt"; fi  # the build is exact: same source code, same program
 mkdir -p .config/fundus; echo '{"view": "list"}' > .config/fundus/einstellungen.json
 fundus/install.sh --standard
 gleich "$alt" "$programm"
