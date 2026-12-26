@@ -169,6 +169,8 @@ pub struct Sidebar {
     rail: gtk::Box,
     places: RefCell<Vec<Rc<Place>>>,
     badge: gtk::Label,
+    news: gtk::Box,
+    news_labels: [gtk::Label; 2],
     drawers: Cell<bool>,
     popover: gtk::PopoverMenu,
     /// Eintrag, dessen Kontextmenü offen ist
@@ -197,6 +199,16 @@ impl Sidebar {
         let view = adw::ToolbarView::builder().content(&scroller).build();
         let controls = gtk::WindowControls::builder().side(gtk::PackType::Start).height_request(8).build();
         view.add_top_bar(&gtk::WindowHandle::builder().child(&controls).build());
+        let news_labels = [["heading"].as_slice(), &["caption", "dim-label"]].map(|classes| gtk::Label::builder()
+            .xalign(0.0).ellipsize(pango::EllipsizeMode::End).css_classes(classes.to_vec()).build());
+        let text = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(1).build();
+        news_labels.iter().for_each(|label| text.append(label));
+        let news = gtk::Box::builder().css_classes(["news"]).visible(false).build();
+        news.append(&gtk::Button::builder().child(&text).action_name("win.update").hexpand(true)
+            .tooltip_text("Fundus öffnet sich danach neu, mit denselben Tabs").css_classes(["flat", "place"]).build());
+        news.append(&gtk::Button::builder().icon_name("window-close-symbolic").action_name("win.dismiss-update")
+            .tooltip_text("Ausblenden").valign(gtk::Align::Center).css_classes(["flat", "circular"]).build());
+        view.add_bottom_bar(&news);
         view.add_bottom_bar(&bottom);
         let widget = adw::Bin::builder().child(&view).build();
         popover.set_parent(&widget);
@@ -204,7 +216,8 @@ impl Sidebar {
             .valign(gtk::Align::Start).tooltip_text("Heute zur Wiedervorlage").visible(false).build();
 
         let this = Rc::new(Self {
-            widget, rail, places: RefCell::default(), badge, drawers: Cell::default(), popover, chosen: RefCell::default(),
+            widget, rail, places: RefCell::default(), badge, news, news_labels, drawers: Cell::default(), popover,
+            chosen: RefCell::default(),
         });
         let actions = gio::SimpleActionGroup::new();
         for name in ["open", "open-tab", "open-window", "rename", "remove", "unmount", "properties"] {
@@ -396,6 +409,14 @@ impl Sidebar {
                 place.bar.set_tooltip_text(Some(&format!("{} frei von {}", fmt_size(free), fmt_size(size))));
             }
         });
+    }
+
+    pub fn show_news(&self, news: Option<(String, &str)>) {
+        self.news.set_visible(news.is_some());
+        if let Some((title, text)) = news {
+            self.news_labels[0].set_text(&title);
+            self.news_labels[1].set_text(text);
+        }
     }
 
     pub fn update_due(&self) {

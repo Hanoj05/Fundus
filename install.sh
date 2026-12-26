@@ -1,6 +1,7 @@
 #!/bin/bash
-# Installs or updates Fundus for the current user, without root.
-#   ./install.sh              build and install, also for updates
+# Installs or updates Fundus for the current user, without root. Takes the ready-made program next to this script;
+# in the source code there is none, so it builds Fundus first.
+#   ./install.sh              install, also for updates
 #   ./install.sh --standard   the same, and Fundus replaces your file manager
 #   ./install.sh --zurueck    your old file manager is the default again, Fundus stays installed
 #   ./install.sh --entfernen  the same, and Fundus is removed
@@ -10,6 +11,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 id=de.aislop.Fundus
 share=${XDG_DATA_HOME:-$HOME/.local/share}
 start=$HOME/.local/bin/fundus
+vorher=$HOME/.local/bin/.fundus-vorher  # the version before, src/update.rs brings it back
 desktop=$share/applications/$id.desktop
 icon=icons/hicolor/scalable/apps/$id.svg
 typen=$(sed -n 's/^MimeType=//p' "data/$id.desktop" | tr ';' ' ')
@@ -85,7 +87,7 @@ zurueck() {
     dienste_neu_lesen
 }
 
-case ${1:-} in ''|--standard|--zurueck|--entfernen) ;; *) sed -n '2,6s/^# *//p' "$0"; exit 1 ;; esac
+case ${1:-} in ''|--standard|--zurueck|--entfernen) ;; *) sed -n '2,7s/^# *//p' "$0"; exit 1 ;; esac
 
 if [[ -n ${1:-} ]]; then
     # the replaced file manager is noted in $dienst; Fundus did not do that while it only knew GNOME Files
@@ -102,22 +104,32 @@ fi
 
 if [[ ${1:-} == --entfernen ]]; then
     zurueck
-    rm -f "$start" "$desktop" "$share/$icon"
+    rm -f "$start" "$vorher" "$desktop" "$share/$icon"
     update-desktop-database -q "$share/applications" 2>/dev/null || true
     echo 'Fundus is removed. Its settings are still in ~/.config/fundus.'
     exit
 fi
 
+programm=./fundus
+if [[ ! -f $programm ]]; then ./bauen.sh; programm=target/release/fundus; fi
+if ldd -r "$programm" 2>&1 | grep -E 'not found|undefined symbol'; then
+    echo 'These libraries are missing or too old, see https://github.com/Hanoj05/Fundus#installing'
+    exit 1
+fi
+# an invisible trial start with empty settings, before anything is replaced
+if [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] && ! timeout 30 "$programm" --probe; then
+    echo 'This version does not start on your system, so nothing was changed.'
+    exit 1
+fi
+
 # desktops without fixed defaults would pick Fundus just because it is new, so note who opens what now
 declare -A bisher=()
 [[ -e $desktop ]] || for typ in $typen; do bisher[$typ]=$(xdg-mime query default "$typ"); done
-
-./bauen.sh
-if ldd target/release/fundus | grep 'not found'; then
-    echo 'These libraries are missing, see "Installing" in README.md.'
-    exit 1
+if [[ ! -e $start || $(sha256sum < "$programm") != "$(sha256sum < "$start")" ]]; then
+    install -D "$programm" "$start.neu"
+    [[ ! -e $start ]] || ln -f "$start" "$vorher"
+    mv -f "$start.neu" "$start"  # in one step, so that there is always a complete program
 fi
-install -D target/release/fundus "$start"
 install -Dm644 "data/$icon" "$share/$icon"
 # newer than an existing icon-theme.cache, otherwise that one still counts and does not know the logo
 touch "$share/icons/hicolor"
@@ -145,6 +157,6 @@ elif [[ ! -e $dienst ]]; then
 fi
 if busctl --user status "$id" &> /dev/null; then
     offen=$(busctl --user --list tree "$id" | grep -c '/window/') || true
-    echo "The old version of Fundus is still running, open windows: $offen (also on other workspaces)."
-    echo 'The new one starts once all of them are closed and you open Fundus again.'
+    echo "Fundus keeps running as before, open windows: $offen (also on other workspaces)."
+    echo 'To switch to this version, click the restart notice in its sidebar or close all windows and open it again.'
 fi

@@ -641,7 +641,7 @@ pub fn show_preferences(parent: &Window) {
         ]),
     ];
     let page = adw::PreferencesPage::new();
-    for (title, rows) in rows {
+    let add_group = |title: &str, rows: &[Row]| {
         let group = adw::PreferencesGroup::builder().title(title).build();
         for (label, subtitle, field) in rows {
             let active = pref(|p| *field(&mut p.clone()));
@@ -651,12 +651,34 @@ pub fn show_preferences(parent: &Window) {
                 let before = pref(|p| p.thumbnails);
                 set_pref(|p| *field(p) = row.is_active());
                 app().prefs_changed(None, before != pref(|p| p.thumbnails));
+                app().updates.check();
             });
             group.add(&row);
         }
         page.add(&group);
+        group
+    };
+    for (title, rows) in rows {
+        add_group(title, rows);
     }
     let dialog = adw::PreferencesDialog::new();
+    if app().updates.active.get() {
+        let group = add_group("Fundus aktualisieren", &[("Nach neuen Versionen sehen",
+            "Einmal am Tag bei GitHub. Eingespielt wird nur, was du anklickst", |p| &mut p.updates)]);
+        let offer = app().updates.offer().map(|v| (format!("Fundus {v} ist da"), "", "Aktualisieren", "win.update"));
+        let back = app().updates.has_previous().then(|| ("Vorherige Version".into(),
+            "Falls mit der jetzigen etwas nicht stimmt", "Zurückwechseln", "win.previous-version"));
+        for (title, subtitle, label, action) in offer.into_iter().chain(back) {
+            let button = gtk::Button::builder().label(label).valign(gtk::Align::Center).build();
+            button.connect_clicked(glib::clone!(#[weak] dialog, #[weak(rename_to = window)] parent.widget, move |_| {
+                dialog.close(); // solange er offen ist, startet Fundus nicht neu
+                let _ = WidgetExt::activate_action(&window, action, None);
+            }));
+            let row = adw::ActionRow::builder().title(title).subtitle(subtitle).build();
+            row.add_suffix(&button);
+            group.add(&row);
+        }
+    }
     dialog.add(&page);
     dialog.present(Some(&parent.widget));
 }

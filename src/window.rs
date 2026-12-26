@@ -174,6 +174,9 @@ const ACTIONS: &[(&str, Act)] = &[
     ("sidebar", |w, _| w.outer.set_show_sidebar(!w.outer.shows_sidebar())),
     ("details", |w, _| w.inner.set_show_sidebar(!w.inner.shows_sidebar())),
     ("preferences", |w, _| show_preferences(w)),
+    ("update", |w, _| app().updates.go(w)),
+    ("dismiss-update", |_, _| app().updates.dismiss()),
+    ("previous-version", |w, _| app().updates.go_back(w)),
     ("shortcuts", |w, _| show_shortcuts(w)),
     ("about", |w, _| {
         adw::AboutDialog::builder().application_name("Fundus").application_icon(APP_ID)
@@ -551,6 +554,7 @@ impl Window {
         this.on_dark();
         this.on_sidebar_toggled();
         this.sync_prefs();
+        this.update_news();
         this
     }
 
@@ -771,6 +775,13 @@ impl Window {
             set_pref(|p| p.sidebar = shown);
         }
         self.sidebar_button.set_visible(collapsed || !shown);
+    }
+
+    /// Hinweis auf eine neue Version. Ist die Seitenleiste zu, verrät ihn ein Punkt an ihrem Knopf.
+    pub fn update_news(&self) {
+        let news = app().updates.news();
+        set_class(&self.sidebar_button, "news-dot", news.is_some());
+        self.sidebar.show_news(news);
     }
 
     pub fn close_overlay_sidebar(&self) {

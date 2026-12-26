@@ -53,5 +53,6 @@ Status: 💭 just an idea · 🤔 seriously considered · ➡️ moved to the ro
 - 💭 **Cutting with Dolphin** {#i23} – KDE marks cut files differently than GNOME, so between Fundus and Dolphin it
   becomes a copy
 - 💭 **Fundus in English** {#i24} – The app only speaks German, roughly 490 texts. Many more people could use it
-- 💭 **Ready-made packages** {#i25} – So that nobody has to build Fundus: AUR for Arch, `.deb` for Ubuntu and Debian, COPR
-  for Fedora
+- ➡️ **Ready-made packages** {#i25} – So that nobody has to build Fundus. Solved with one ready-made program for all
+  systems that updates itself. AUR, `.deb` and COPR could still follow
+- 💭 **Ready-made for ARM** {#i26} – GitHub can build that, too, but nobody has tried Fundus on ARM yet

@@ -22,6 +22,8 @@ Nothing.
 - [x] Texts on GitHub in English (26.12.2026)
 - [x] Build and install on Arch, Ubuntu 26.04, Debian 13 and openSUSE, replace any file manager (26.12.2026)
 - [x] Notice that Fundus is made by AI (26.12.2026)
+- [x] New versions with one click, without a terminal and without building (26.12.2026)
+- [x] GitHub builds new versions, tests them on all five systems and publishes them (26.12.2026)
 - [ ] Try KDE, Arch, Ubuntu, Debian or openSUSE on a real computer
 
 ## Features

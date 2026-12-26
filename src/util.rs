@@ -17,6 +17,17 @@ pub fn is_chooser() -> bool {
     std::env::args().nth(1).as_deref() == Some("--auswahl")
 }
 
+/// Probestart einer anderen Version: `fundus --probe` baut ein Fenster, ohne es zu zeigen, und endet.
+/// install.sh und laufende ältere Versionen verlassen sich darauf, dass das so bleibt.
+pub fn is_probe() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--probe")
+}
+
+/// Leerer Ersatz für Einstellungen und Notizen, damit ein Probestart die eigenen nicht anfasst.
+pub fn probe_folder() -> PathBuf {
+    glib::user_runtime_dir().join(format!("fundus-probe-{}", std::process::id()))
+}
+
 pub const COLOR_KEY: &str = "metadata::fundus-farbe";
 
 pub fn home() -> gio::File {
@@ -107,6 +118,8 @@ pub struct Prefs {
     pub timeline: bool,
     /// Seitenleiste in Fächern statt als einfache Liste
     pub drawers: bool,
+    /// Einmal am Tag nach einer neuen Version sehen
+    pub updates: bool,
 }
 
 pub const GRID_SIZES: [i32; 6] = [56, 76, 104, 140, 190, 260];
@@ -119,7 +132,7 @@ impl Default for Prefs {
             folders_first: true, show_hidden: false, single_click: false, thumbnails: true, sidebar: true,
             details: false, width: 1180, height: 760, maximized: false,
             columns: ["size", "type", "mtime"].map(String::from).into(), timeline: false,
-            drawers: true,
+            drawers: true, updates: true,
         }
     }
 }

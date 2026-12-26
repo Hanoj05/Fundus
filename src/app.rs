@@ -5,6 +5,7 @@ use crate::dialogs::{ask_in_main, show_conflict, show_errors};
 use crate::marks::{Key, Marks, today};
 use crate::ops::{Answer, Job, Progress, Sendable, Work, file_type, name_of};
 use crate::sidebar::Bookmarks;
+use crate::update::Updates;
 use crate::util::*;
 use crate::window::{APP_KEYS, Window};
 use gtk::{gdk, glib, prelude::*};
@@ -37,6 +38,7 @@ pub struct App {
     pub drag_files: RefCell<Option<Vec<gio::File>>>,
     pub bookmarks: Bookmarks,
     pub marks: RefCell<Marks>,
+    pub updates: Updates,
     pub trash_full: Cell<bool>,
     trash_monitor: Option<gio::FileMonitor>,
 }
@@ -68,16 +70,38 @@ pub fn run() -> glib::ExitCode {
         APP.take();
         return code;
     }
+    if is_probe() {
+        let gtk = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::NON_UNIQUE).build();
+        gtk.connect_startup(App::start);
+        gtk.connect_activate(|gtk| {
+            let window = Window::new();
+            window.add_tab(&start_page(), true);
+            WidgetExt::realize(&window.widget);
+            glib::timeout_add_local_once(Duration::from_millis(500), glib::clone!(#[strong] gtk, move || gtk.quit()));
+        });
+        let code = gtk.run_with_args::<&str>(&[]);
+        APP.take();
+        let _ = std::fs::remove_dir_all(probe_folder());
+        return code;
+    }
     let gtk = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
     gtk.connect_startup(App::start);
-    gtk.connect_activate(|_| app().new_window(&[start_page()]));
+    gtk.connect_activate(|_| {
+        if !app().updates.reopen() {
+            app().new_window(&[start_page()]);
+        }
+        #[cfg(feature = "pruefung")]
+        crate::pruefung::start();
+    });
     gtk.connect_open(|_, files, _| {
         app().open(files);
         #[cfg(feature = "pruefung")]
         crate::pruefung::start();
     });
     let code = gtk.run();
-    APP.take();
+    if APP.take().is_some_and(|app| app.updates.is_leaving()) {
+        crate::update::become_installed();
+    }
     code
 }
 
@@ -102,7 +126,7 @@ impl App {
             undo_stack: RefCell::default(), redo_stack: RefCell::default(), cut_uris: RefCell::default(),
             drag_files: RefCell::default(), bookmarks: Bookmarks::new(),
             marks: RefCell::new(Marks::load(glib::user_data_dir().join("fundus-merkzettel.json"))),
-            trash_full: Cell::default(), trash_monitor,
+            updates: Updates::default(), trash_full: Cell::default(), trash_monitor,
         })));
 
         let rebuild = || app().windows().iter().for_each(|w| w.sidebar.rebuild());
@@ -129,14 +153,22 @@ impl App {
             if let Err(e) = bus.and_then(|bus| crate::chooser::start(&bus)) {
                 eprintln!("Öffnen und Speichern für andere Apps ist nicht verfügbar: {e}");
             }
-            return; // um Abgelaufenes kümmert sich das eigentliche Fundus
+            return; // um Abgelaufenes und neue Versionen kümmert sich das eigentliche Fundus
         }
+        if is_probe() {
+            return;
+        }
+        app().updates.start();
         if let Some(Err(e)) = gtk.dbus_connection().map(|bus| crate::service::start(&bus)) {
             eprintln!("„Im Ordner anzeigen“ ist nicht verfügbar: {e}");
         }
-        glib::timeout_add_seconds_local_once(3, || app().sweep());
+        glib::timeout_add_seconds_local_once(3, || {
+            app().sweep();
+            app().updates.check();
+        });
         glib::timeout_add_seconds_local(1800, || {
             app().sweep();
+            app().updates.check();
             glib::ControlFlow::Continue
         });
     }
@@ -359,6 +391,7 @@ impl App {
     }
 
     pub fn cancel_and_quit(&self) {
+        self.updates.cancel_restart();
         self.jobs.borrow().iter().for_each(|j| j.progress.cancellable.cancel());
         glib::timeout_add_local(Duration::from_millis(50), || {
             if !app().jobs.borrow().is_empty() {
