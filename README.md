@@ -3,6 +3,11 @@
 A file manager for Linux, written in Rust with GTK 4 and libadwaita. It has its own look and a few features other file
 managers don't have. It runs on GNOME, [KDE Plasma](#kde-plasma) and other desktops. The app itself only speaks German.
 
+> [!WARNING]
+> **Fundus is made by AI.** Claude, an AI by Anthropic, wrote the code, the tests and these texts. A human decides what
+> gets built, but do not assume that a human has checked every line. Fundus moves and deletes files, so keep a backup of
+> everything that matters to you.
+
 ![A folder in Fundus](Vorschau.png)
 
 ## Current status

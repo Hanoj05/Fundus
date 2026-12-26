@@ -2,6 +2,13 @@
 
 Short notes on why things are built the way they are. Newest first.
 
+## 2026-12-26 – Everyone can see that Fundus is made by AI
+- Jonah wants it to be clear that Claude made Fundus. People trust a file manager with their files, so they should know
+  this before they install it.
+- The notice is at the top of the README, in the description on GitHub and in "Info zu Fundus" in the app. Releases and
+  packages get it, too.
+- Undo: Remove it in these places.
+
 ## 2026-12-26 – Runs on Arch, Ubuntu, Debian and openSUSE, too
 - Jonah wants others to be able to use Fundus on any system. Until now it could only be built on Fedora, and
   `./install.sh --standard` only worked on GNOME and KDE.

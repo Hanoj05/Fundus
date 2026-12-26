@@ -177,8 +177,12 @@ const ACTIONS: &[(&str, Act)] = &[
     ("shortcuts", |w, _| show_shortcuts(w)),
     ("about", |w, _| {
         adw::AboutDialog::builder().application_name("Fundus").application_icon(APP_ID)
-            .version(env!("CARGO_PKG_VERSION")).developer_name("ai slop").license_type(gtk::License::Gpl30Only)
-            .comments("Ein schöner, vollständiger Dateiexplorer für Linux.").build().present(Some(&w.widget));
+            .version(env!("CARGO_PKG_VERSION")).license_type(gtk::License::Gpl30Only)
+            .developer_name("ai slop · gemacht von Claude, einer KI")
+            .comments("Ein schöner, vollständiger Dateiexplorer für Linux.\n\nFundus ist von einer KI gemacht: Claude von \
+                Anthropic hat den Code, die Tests und die Texte geschrieben. Fundus verschiebt und löscht Dateien, \
+                deshalb ist eine Sicherung von allem Wichtigen ratsam.")
+            .build().present(Some(&w.widget));
     }),
 ];
 
