@@ -96,6 +96,10 @@ window.fundus {
 .rail-title.drawer-tab { margin-top: 10px; padding: 3px 12px; border-radius: 8px 8px 0 0; background: alpha(currentColor, 0.07); color: alpha(currentColor, 0.8); }
 .drawer { padding: 4px; border-radius: 0 11px 11px 11px; background: alpha(currentColor, 0.07); }
 .rail-bottom { padding: 6px 8px 8px; }
+/* Neue Version */
+.news { margin: 8px 8px 0; padding: 3px 6px 3px 0; border-radius: 11px; background: alpha(currentColor, 0.1); }
+.news > .circular { min-width: 24px; min-height: 24px; padding: 0; opacity: 0.7; }
+.tools button.news-dot { background-image: radial-gradient(circle at 80% 24%, currentColor 3px, transparent 4px); }
 /* weicher Rand, wo es noch weitergeht */
 .rail-scroll > undershoot.top { background: linear-gradient(to bottom, var(--frame-bg), transparent 32px); }
 .rail-scroll > undershoot.bottom { background: linear-gradient(to top, var(--frame-bg), transparent 32px); }

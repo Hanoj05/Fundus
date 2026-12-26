@@ -24,9 +24,9 @@ pub fn start() {
             if name == "auswahl" {
                 return choosing(PathBuf::from(std::env::args().nth(2).unwrap())).await;
             }
-            let window = app().windows()[0].clone();
+            let window = app().windows().last().unwrap().clone();
             let browser = window.browser().unwrap();
-            let t = Test { root: browser.here().path().unwrap(), w: window, b: browser, pointer: Pointer::new() };
+            let t = Test { root: browser.here().path().unwrap_or_default(), w: window, b: browser, pointer: Pointer::new() };
             match name.as_str() {
                 "maus" => t.mouse().await,
                 "tasten" => t.keys().await,
@@ -41,6 +41,8 @@ pub fn start() {
                 "apps" => t.apps().await,
                 "netz" => t.network().await,
                 "schiene" => t.rail().await,
+                "update" => t.update().await,
+                "neustart" => t.restart().await,
                 _ => panic!("unbekannter Ablauf {name}"),
             }
         };
@@ -327,13 +329,36 @@ fn find_all(widget: &gtk::Widget, wanted: &dyn Fn(&gtk::Widget) -> bool) -> Vec<
 
 fn picture(widget: &impl IsA<gtk::Widget>, name: &str) {
     let (width, height) = (widget.width() as f64, widget.height() as f64);
-    let snapshot = gtk::Snapshot::new();
-    gtk::WidgetPaintable::new(Some(widget)).snapshot(&snapshot, width, height);
-    let Some(node) = snapshot.to_node() else { return println!("FAIL kein Bild {name}") };
+    let node = (0..100).find_map(|_| {
+        let snapshot = gtk::Snapshot::new();
+        gtk::WidgetPaintable::new(Some(widget)).snapshot(&snapshot, width, height);
+        snapshot.to_node().or_else(|| {
+            // Es wird gerade neu gezeichnet, so lange hat GTK kein Bild
+            glib::MainContext::default().iteration(false);
+            std::thread::sleep(Duration::from_millis(10));
+            None
+        })
+    });
+    let Some(node) = node else { return println!("FAIL kein Bild {name}") };
     let area = graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
     let texture = widget.native().unwrap().renderer().unwrap().render_texture(&node, Some(&area));
     let folder = std::env::var("FUNDUS_BILDER").unwrap();
     texture.save_to_png(format!("{folder}/{name}.png")).unwrap();
+}
+
+async fn until(wanted: &dyn Fn() -> bool) {
+    for _ in 0..100 {
+        if wanted() { break }
+        wait(100).await;
+    }
+}
+
+fn length(path: &Path) -> u64 {
+    fs::metadata(path).map_or(0, |m| m.len())
+}
+
+fn news() -> String {
+    app().updates.news().map(|(title, text)| format!("{title}: {text}")).unwrap_or_default()
 }
 
 fn listing(path: &Path) -> Vec<String> {
@@ -1216,6 +1241,189 @@ impl Test {
             check(if kept { "Server wird gemerkt" } else { "Passwort wird nicht gespeichert" },
                 saved.len() == kept as usize && self.heading().is_empty(), (saved, self.heading()));
         }
+    }
+
+    /// Stellt eine neue Version ins eigene Netz: dasselbe Programm und ein Byte mehr, oder eines, das nicht startet.
+    fn publish(&self, version: &str, works: bool) {
+        let home = glib::home_dir();
+        let script = r#"set -e; rm -rf neu; mkdir -p neu/fundus; cp -r "$2"/data "$2"/install.sh neu/fundus
+            if $1; then cp .local/bin/fundus neu/fundus; printf x >> neu/fundus/fundus
+            else printf '#!/bin/sh\necho "$0: symbol lookup error: $0: undefined symbol: gtk_zu_alt"\nexit 127\n' > neu/fundus/fundus
+                chmod +x neu/fundus/fundus; fi
+            tar -C neu -cf - fundus | gzip -1 > netz/neu.tar.gz"#;
+        let made = std::process::Command::new("bash").args(["-c", script, "-", &works.to_string()])
+            .arg(std::env::current_dir().unwrap()).current_dir(&home).status().unwrap();
+        assert!(made.success());
+        let data = fs::read(home.join("netz/neu.tar.gz")).unwrap();
+        let sum = glib::compute_checksum_for_data(glib::ChecksumType::Sha256, &data).unwrap();
+        let address = std::env::var("FUNDUS_UPDATE_URL").unwrap().replace(".json", ".tar.gz");
+        let answer = format!(r#"{{"tag_name": "v{version}", "assets": [{{"name": "fundus-{}.tar.gz", "size": {},
+            "digest": "sha256:{sum}", "browser_download_url": "{address}"}}]}}"#, std::env::consts::ARCH, data.len());
+        fs::write(home.join("netz/neu.json"), answer).unwrap();
+    }
+
+    async fn ask_again(&self) {
+        app().updates.state.borrow_mut().checked = 0;
+        app().updates.check();
+        wait(400).await;
+    }
+
+    /// Hinweise auf neue Versionen, und was beim Einspielen schiefgehen kann.
+    async fn update(&self) {
+        let home = glib::home_dir();
+        let (program, old) = (home.join(".local/bin/fundus"), home.join(".local/bin/.fundus-vorher"));
+        let archive = home.join("netz/neu.tar.gz");
+        let before = length(&program);
+        check("ohne Antwort kein Hinweis", news().is_empty(), news());
+        self.maximize().await;
+        self.publish("99.0.0", false);
+        self.ask_again().await;
+        check("Hinweis auf die neue Version", news() == "Fundus 99.0.0 ist da: Jetzt aktualisieren", news());
+        picture(&self.w.widget, "update-hinweis");
+        light(true);
+        self.act("sidebar").await;
+        picture(&self.w.widget, "update-ohne-seitenleiste");
+        self.act("sidebar").await;
+        picture(&self.w.widget, "update-hinweis-hell");
+        light(false);
+        let fails = async |label: &str, reason: &str| {
+            self.act("update").await;
+            until(&|| self.dialog().is_some()).await;
+            let text = self.dialog().and_downcast::<adw::AlertDialog>().map(|d| d.body().to_string()).unwrap_or_default();
+            check(label, text.contains(reason) && text.contains("läuft unverändert weiter"), text);
+            check("  das alte Programm bleibt", length(&program) == before && !old.exists() && !news().is_empty(), news());
+        };
+        fails("System zu alt", "gtk_zu_alt").await;
+        picture(&self.w.widget, "update-fehler");
+        self.close_dialog().await;
+        fs::write(&archive, "halb").unwrap();
+        fails("Download kaputt", "beschädigt").await;
+        self.close_dialog().await;
+        fs::remove_file(&archive).unwrap();
+        fails("Download fehlt", "404").await;
+        self.close_dialog().await;
+
+        self.click_on(&self.tipped("Ausblenden")).await;
+        check("Hinweis lässt sich ausblenden", news().is_empty(), news());
+        self.ask_again().await;
+        check("und bleibt es bei derselben Version", news().is_empty(), news());
+        self.act("preferences").await;
+        picture(&self.w.widget, "update-einstellungen");
+        self.close_dialog().await;
+        set_pref(|p| p.updates = false);
+        app().updates.check();
+        check("abgeschaltet gibt es auch kein Angebot", app().updates.offer().is_none(), app().updates.offer());
+        set_pref(|p| p.updates = true);
+        fs::write(home.join("netz/neu.json"), "{}").unwrap();
+        self.ask_again().await;
+        check("Antwort ohne Version", app().updates.offer().is_none(), app().updates.offer());
+
+        self.publish("99.1.0", true);
+        self.ask_again().await;
+        check("nächste Version weist wieder hin", news() == "Fundus 99.1.0 ist da: Jetzt aktualisieren", news());
+        let _ = WidgetExt::activate_action(&self.w.widget, "win.update", None);
+        app().jobs.borrow().iter().for_each(|job| job.progress.cancellable.cancel());
+        until(&|| app().jobs.borrow().is_empty()).await;
+        wait(300).await;
+        check("Abbrechen lässt alles, wie es ist", length(&program) == before && self.dialog().is_none()
+            && !news().is_empty(), news());
+
+        app().run_job(&self.w, "Kopieren: viel", Work::new(|job| {
+            while !job.progress.cancellable.is_cancelled() { std::thread::sleep(Duration::from_millis(20)) }
+            std::thread::sleep(Duration::from_secs(3));
+            Ok(())
+        }), false, |_, _| ());
+        self.act("update").await;
+        until(&|| news().starts_with("Startet gleich neu")).await;
+        self.w.widget.close();
+        wait(800).await;
+        self.press("Abbrechen und schließen").await;
+        check("Schließen sagt den Neustart ab", news() == "Fundus ist aktualisiert: Jetzt neu starten", news());
+    }
+
+    /// Von einer Version zur nächsten, zurück und von Hand. Nach jedem Neustart läuft dieser Test im neuen Programm
+    /// weiter; was es vorfinden soll, steht in Dateien.
+    async fn restart(&self) {
+        let home = glib::home_dir();
+        let (program, old) = (home.join(".local/bin/fundus"), home.join(".local/bin/.fundus-vorher"));
+        let [stage, seen, first] = ["etappe", "gesehen", "erstes"].map(|name| home.join(name));
+        let running = length(Path::new("/proc/self/exe"));
+        let tabs = || {
+            let mut windows: Vec<_> = app().windows().iter().map(|w| format!("{:?} {} {}", w.browser().unwrap().title(),
+                w.browsers().iter().map(|b| b.here().uri()).collect::<Vec<_>>().join(" "), w.widget.is_maximized())).collect();
+            windows.sort();
+            format!("{} {windows:#?}", std::process::id())
+        };
+        let was = |path: &Path| fs::read_to_string(path).unwrap_or_default();
+        let new = || (running, length(&old)) == (was(&first).parse::<u64>().unwrap() + 1, was(&first).parse().unwrap());
+        let front = || app().windows().iter().find(|w| w.widget.is_active()).map(|w| w.browser().unwrap().title());
+        // ohne Tastatur hat kein Fenster den Fokus, und die unsichtbare Sitzung bekommt sie erst mit dem Zeiger
+        let in_front = async || {
+            until(&|| front().is_some() && app().windows().len() == 2).await;
+            wait(500).await;
+            front().as_deref() == Some("Übersicht")
+        };
+        match was(&stage).as_str() {
+            "" => {
+                fs::write(&first, running.to_string()).unwrap();
+                self.publish("99.0.0", true);
+                app().change_marks(|marks| marks.set_note(&[self.path("Brief.pdf")], "bleibt"));
+                self.act_with("view", "list").await;
+                self.w.add_tab(&self.file("Projekte"), false);
+                self.w.add_tab(&self.file("Urlaub"), true);
+                let window = app().show(vec![(start_page(), vec![]), (self.file("Musik"), vec![])], "");
+                window.widget.maximize();
+                self.ask_again().await;
+                check("Übersicht ist vorn", in_front().await, front());
+                let done = self.path("Kopie fertig");
+                app().run_job(&self.w, "Kopieren: viel", Work::new(move |_| {
+                    std::thread::sleep(Duration::from_secs(6));
+                    fs::write(&done, "").unwrap();
+                    Ok(())
+                }), false, |_, _| ());
+                fs::write(&seen, tabs()).unwrap();
+                fs::write(&stage, "neu").unwrap();
+                let hint = |w: &gtk::Widget| w.tooltip_text().is_some_and(|t| t.starts_with("Fundus öffnet sich"));
+                self.click_on(&find_all(window.widget.upcast_ref(), &hint)[0]).await;
+                until(&|| news().starts_with("Startet gleich neu")).await;
+                check("wartet auf das Kopieren", app().jobs.borrow().len() == 1 && length(&program) == running + 1, news());
+                picture(&window.widget, "update-wartet");
+            }
+            "neu" => {
+                check("das neue Programm läuft, das alte liegt bereit", new(), (running, length(&old)));
+                check("das Kopieren wurde fertig", home.with_file_name("w").join("Kopie fertig").exists(), ());
+                check("derselbe Prozess, dieselben Tabs", tabs() == was(&seen), (was(&seen), tabs()));
+                check("dasselbe Fenster ist vorn", in_front().await, front());
+                check("Einstellungen und Notizen bleiben", pref(|p| p.view == "list")
+                    && app().marks.borrow().data.len() == 1, ());
+                self.act("preferences").await;
+                picture(&self.w.widget, "update-zurueck");
+                fs::write(&stage, "zurück").unwrap();
+                self.press("Zurückwechseln").await;
+            }
+            "zurück" => {
+                check("das alte Programm läuft wieder", running.to_string() == was(&first) && length(&old) == running + 1,
+                    (running, length(&old)));
+                check("wieder dieselben Tabs", tabs() == was(&seen), tabs());
+                check("wieder dasselbe Fenster vorn", in_front().await, front());
+                let install = home.join("neu/fundus/install.sh");
+                let made = gio::spawn_blocking(move || std::process::Command::new(install).output().unwrap()).await.unwrap();
+                check("install.sh neben laufendem Fundus", made.status.success(), made);
+                until(&|| news() == "Fundus ist aktualisiert: Jetzt neu starten").await;
+                check("bietet den Neustart an", news() == "Fundus ist aktualisiert: Jetzt neu starten", news());
+                picture(&self.w.widget, "update-neustart");
+                fs::write(&stage, "von Hand").unwrap();
+                self.act("update").await;
+            }
+            _ => {
+                check("das eingespielte Programm läuft", new() && tabs() == was(&seen), (running, length(&old), tabs()));
+                let made = std::process::Command::new(home.join("neu/fundus/install.sh")).arg("--entfernen").output();
+                let made = made.unwrap();
+                check("--entfernen räumt alles weg", made.status.success() && !program.exists() && !old.exists(), made);
+                return;
+            }
+        }
+        std::future::pending::<()>().await; // gleich kommt der Neustart
     }
 
     async fn narrow(&self) {

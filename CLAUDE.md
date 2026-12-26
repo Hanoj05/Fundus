@@ -18,7 +18,10 @@ Add new ideas from the conversation to `docs/ideas.md`.
 - Build only with `./bauen.sh`. On Jonah's system it uses a container, there is no Rust installed
 - After changes to the code: function tests and `./pruefen.sh`; after changes to the look, view the pictures in
   `target/bilder`
-- Git: commit and push only when Jonah asks for it
+- When something is finished and tested, install it on Jonah's computer with `./install.sh`. An open Fundus keeps running
+  and offers the restart itself, never close it
+- Git: commit and push only when Jonah asks for it. `./veroeffentlichen.sh <version>` sends a new version to everyone, so
+  also only when Jonah asks for it
 
 ## Look
 
@@ -28,5 +31,6 @@ Add new ideas from the conversation to `docs/ideas.md`.
 ## Off limits
 
 - Do not change the app ID `de.aislop.Fundus`: the app entry and the default file manager depend on it
+- Keep `fundus --probe` and `fundus/install.sh` in the archive working: the versions out there update with them
 - Never run the interface tests with the real settings or the real trash, that is what `./pruefen.sh` is for
 - No secrets in `.md` files

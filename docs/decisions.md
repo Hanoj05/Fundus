@@ -2,6 +2,32 @@
 
 Short notes on why things are built the way they are. Newest first.
 
+## 2026-12-26 – New versions come with one click
+- Updating took a terminal and minutes of building, and Fundus never said that there was something new. Jonah wants it to be
+  easier for everyone, and nobody has to build Fundus any more to install it.
+- Fundus asks GitHub once a day and shows a new version in the sidebar. A click downloads it, compares the checksum and
+  starts the new program invisibly as a trial. Only then it takes the place of the old one, and Fundus opens again with the
+  same tabs. The old program stays next to it for the way back.
+- **Nothing is forced**, that matters to Jonah: Without a click nothing is downloaded or restarted, a hidden notice only
+  comes back with the next version, and the search can be turned off.
+- Jonah chose this over packages for every system ([idea i25](ideas.md)) and over one big file with all libraries
+  (AppImage). Every package source needs someone to look after it, and on Bazzite updates would only arrive after a restart
+  of the computer. The big file would mean about 35 MB per update instead of 1 MB, and trouble with network drives and
+  thumbnails.
+- One program is enough for all systems. It is built on Debian 13, which has the oldest libraries of them.
+- Fundus sends its own short request. Through GIO, the language of the user would go to GitHub every time.
+- The new program continues in the same process. If the desktop started Fundus as a service, it would end a second process
+  together with the first one.
+- GitHub publishes whatever version number in `Cargo.toml` is not out yet, but only after the program was installed,
+  updated and removed on all five systems. So a failed attempt only needs a fix and another push.
+- What is finished and tested here is installed on Jonah's computer right away. The open Fundus keeps running and offers
+  the restart.
+- Catch: Only for x86-64. An update is as trustworthy as the account on GitHub it comes from. If one of the libraries
+  changes incompatibly in newer systems, one program is no longer enough. The older versions out there need
+  `fundus/install.sh` in the archive and `fundus --probe`, so both have to stay.
+- Undo: For yourself, turn off the search in the settings. For everyone, revert the commit "Update with one click". The
+  versions that are already out keep looking for new ones.
+
 ## 2026-12-26 – Everyone can see that Fundus is made by AI
 - Jonah wants it to be clear that Claude made Fundus. People trust a file manager with their files, so they should know
   this before they install it.
