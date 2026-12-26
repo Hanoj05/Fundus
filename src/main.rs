@@ -1,4 +1,4 @@
-//! Fundus: Dateiexplorer für GNOME.
+//! Fundus: Dateiexplorer für Linux.
 
 mod app;
 mod art;

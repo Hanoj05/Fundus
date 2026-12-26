@@ -1,4 +1,4 @@
-# Bauumgebung für Fundus; dieselbe Fedora-Version wie Bazzite, damit die Bibliotheken zusammenpassen
+# Build environment for Fundus; same Fedora version as the system, so the libraries match
 ARG VERSION=45
 FROM registry.fedoraproject.org/fedora:${VERSION}
 RUN dnf install -y --setopt=install_weak_deps=False cargo clippy rustfmt gcc \

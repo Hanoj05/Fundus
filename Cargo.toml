@@ -5,14 +5,14 @@ edition = "2024"
 license = "GPL-3.0-only"
 
 [features]
-pruefung = []  # Oberflächentest, siehe src/pruefung.rs
+pruefung = []  # interface test, see src/pruefung.rs
 
 [dependencies]
-adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }
 futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false }
 gio = { version = "0.22", features = ["v2_84"] }
-gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_18"] }
 poppler = { package = "poppler-rs", version = "0.26" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

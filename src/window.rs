@@ -178,7 +178,7 @@ const ACTIONS: &[(&str, Act)] = &[
     ("about", |w, _| {
         adw::AboutDialog::builder().application_name("Fundus").application_icon(APP_ID)
             .version(env!("CARGO_PKG_VERSION")).developer_name("ai slop").license_type(gtk::License::Gpl30Only)
-            .comments("Ein schöner, vollständiger Dateiexplorer für GNOME.").build().present(Some(&w.widget));
+            .comments("Ein schöner, vollständiger Dateiexplorer für Linux.").build().present(Some(&w.widget));
     }),
 ];
 
@@ -362,15 +362,22 @@ fn day_menu(action: &str, days: &[(&str, i32)], never: &str) -> gio::Menu {
     menu(vec![entries, vec![item(never, &format!("{action}::none"))]])
 }
 
+/// Aus denselben Teilen wie die Einstellungen, weil es adw::ShortcutsDialog in Debian 13 noch nicht gibt.
+#[allow(deprecated)] // auch der Nachfolger von ShortcutLabel fehlt dort
 fn show_shortcuts(parent: &Window) {
-    let dialog = adw::ShortcutsDialog::new();
+    let page = adw::PreferencesPage::new();
     for (title, items) in SHORTCUT_HELP {
-        let section = adw::ShortcutsSection::new(Some(title));
+        let group = adw::PreferencesGroup::builder().title(*title).build();
         for (label, name) in *items {
-            section.add(adw::ShortcutsItem::new(label, key_for(name).unwrap_or_default()));
+            let row = adw::ActionRow::builder().title(*label).build();
+            row.add_suffix(&gtk::ShortcutLabel::builder().accelerator(key_for(name).unwrap_or_default())
+                .valign(gtk::Align::Center).build());
+            group.add(&row);
         }
-        dialog.add(section);
+        page.add(&group);
     }
+    let dialog = adw::PreferencesDialog::builder().title("Tastenkürzel").search_enabled(true).build();
+    dialog.add(&page);
     dialog.present(Some(&parent.widget));
 }
 

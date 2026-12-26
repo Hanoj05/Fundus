@@ -222,13 +222,14 @@ const SECONDARY: i32 = 273;
 const MIDDLE: i32 = 274;
 
 fn key_code(name: &str) -> u32 {
-    const NAMED: [(&str, u32); 15] = [("Escape", 1), ("BackSpace", 14), ("Tab", 15), ("Return", 28), ("Ctrl", 29),
+    const NAMED: [(&str, u32); 14] = [("Escape", 1), ("BackSpace", 14), ("Tab", 15), ("Return", 28), ("Ctrl", 29),
         ("Shift", 42), ("Alt", 56), ("space", 57), ("F2", 60), ("Up", 103), ("Left", 105), ("Right", 106),
-        ("Down", 108), ("Delete", 111), ("y", 44)];
-    let row = |keys: &str, first| keys.find(name).map(|i| i as u32 + first);
-    NAMED.iter().find(|(n, _)| *n == name).map(|(_, code)| *code)
-        .or_else(|| row("qwertzuiop", 16)).or_else(|| row("asdfghjkl", 30)).or_else(|| row("yxcvbnm", 44))
-        .unwrap_or_else(|| panic!("Taste {name}"))
+        ("Down", 108), ("Delete", 111)];
+    NAMED.iter().find(|(n, _)| *n == name).map(|(_, code)| *code).unwrap_or_else(|| {
+        // wo ein Buchstabe liegt, hängt von der Belegung ab; GDK zählt um 8 höher als der Kernel
+        let key = gdk::Key::from_name(name).unwrap_or_else(|| panic!("Taste {name}"));
+        gdk::Display::default().unwrap().map_keyval(key).unwrap()[0].keycode() - 8
+    })
 }
 
 impl Pointer {
