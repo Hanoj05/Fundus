@@ -21,4 +21,4 @@ sed -i "s/^version = .*/version = \"$neu\"/" Cargo.toml
 sed -i "/^name = \"fundus\"/{n;s/.*/version = \"$neu\"/}" Cargo.lock
 git commit -qm "Version $neu" Cargo.toml Cargo.lock
 git push origin main
-echo "In about 15 minutes, Fundus $neu is out. Watch it here: https://github.com/Hanoj05/Fundus/actions"
+echo "In about 5 minutes, Fundus $neu is out. Watch it here: https://github.com/Hanoj05/Fundus/actions"
